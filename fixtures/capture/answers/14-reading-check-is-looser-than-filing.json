@@ -1,0 +1,33 @@
+{
+  "description": "A source is a reading check, looser than the filing rules (5): a note with # in its name or nested deeper than 4 folders is a fine source; a hidden name anywhere is refused; a source differing only in capitals counts once.",
+  "files": {
+    "Wiki/Meeting #3.md": "x",
+    "A/B/C/D/E/F/Deep.md": "x",
+    "Wiki/People/.private.md": "x",
+    "Wiki/Anna.md": "x"
+  },
+  "input": {
+    "known": true,
+    "answer": "x",
+    "sources": [
+      "Wiki/Meeting #3.md",
+      "A/B/C/D/E/F/Deep.md",
+      "Wiki/People/.private.md",
+      "Wiki/Anna.md",
+      "wiki/anna.md"
+    ],
+    "confidence": 0.8
+  },
+  "expected": {
+    "known": true,
+    "text": "x",
+    "sources": [
+      "Wiki/Meeting #3.md",
+      "A/B/C/D/E/F/Deep.md",
+      "Wiki/Anna.md"
+    ],
+    "confidence": 0.8,
+    "refused_sources": 1,
+    "unsure": false
+  }
+}

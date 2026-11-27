@@ -39,6 +39,13 @@ final class CaptureCenter {
     /// capture bar. It fades by itself: `CaptureStrip.decide` stops showing it after a few seconds.
     private(set) var recent: RecentCapture?
 
+    /// The newest answer to a question of the person's, until they close it or capture something else. Unlike
+    /// `recent` it doesn't fade, so an answer that came during a focus session is still there afterwards.
+    private(set) var unreadAnswer: InboxEntry?
+
+    /// Questions are answered from the vault (otherwise they stay open in the Inbox).
+    let canAnswerQuestions: Bool
+
     /// Where the vault and its folders are (the Inbox page opens notes from here).
     let config: VaultConfig
     @ObservationIgnored private let pipeline: CapturePipeline
@@ -46,12 +53,14 @@ final class CaptureCenter {
 
     init(
         config: VaultConfig, classifier: any Classifier, categoryIds: @escaping @Sendable () -> [String],
-        now: @escaping @Sendable () -> Date = { Date() }, guide: GuideMaintainer? = nil
+        now: @escaping @Sendable () -> Date = { Date() }, guide: GuideMaintainer? = nil, answerer: (any VaultAnswerer)? = nil
     ) {
         let changes = self.changes
         self.config = config
+        canAnswerQuestions = answerer != nil
         pipeline = CapturePipeline(
-            config: config, classifier: classifier, categoryIds: categoryIds, now: now, onChange: { _ in changes.fire() }, guide: guide)
+            config: config, classifier: classifier, categoryIds: categoryIds, now: now, onChange: { _ in changes.fire() }, guide: guide,
+            answerer: answerer)
         // The pipeline calls this from any thread; refresh on the main one.
         changes.handler = { [weak self] in Task { @MainActor in self?.refresh() } }
         refresh()
@@ -70,6 +79,7 @@ final class CaptureCenter {
         unsavedText = nil
         lastProblem = nil
         recent = nil
+        unreadAnswer = nil  // the person has moved on; a new result must not hide behind the old answer
         pending += 1
         Task { [pipeline] in
             var problem: CaptureProblem?
@@ -96,6 +106,7 @@ final class CaptureCenter {
         guard let id = openQuestion?.id else { return }
         answeringID = id
         recent = nil
+        unreadAnswer = nil
         lastProblem = nil
         pending += 1
         Task { [pipeline] in
@@ -126,6 +137,33 @@ final class CaptureCenter {
         }
     }
 
+    /// Tries again to answer a question that couldn't be answered (offline…).
+    func retryAnswer(_ id: String) {
+        recent = nil
+        lastProblem = nil
+        pending += 1
+        Task { [pipeline] in
+            var problem: CaptureProblem?
+            var report: CaptureReport?
+            do {
+                report = try await pipeline.answerQuestion(id)
+                problem = report?.problem
+            } catch {
+                problem = .filing(error.localizedDescription)
+            }
+            pending -= 1
+            lastProblem = problem?.errorDescription
+            refresh()
+            if let report { noteResult(report.entry) }
+        }
+    }
+
+    /// Where a source note is on disk, or nil if it isn't a note of the vault (the path comes from a file anyone
+    /// could have edited, so it is checked again with the same rules as when the answer was read).
+    func sourceURL(_ path: String) -> URL? {
+        VaultAnswers.isNote(path, in: config.vault) ? config.vault.appendingPathComponent(path) : nil
+    }
+
     /// Takes back what was filed for a capture.
     func undo(_ id: String) {
         recent = nil
@@ -139,6 +177,9 @@ final class CaptureCenter {
         run { [pipeline] in await pipeline.retryUnclassified().compactMap(\.problem).first }
     }
 
+    /// Closes the answer on the strip.
+    func dismissAnswer() { unreadAnswer = nil }
+
     /// Hides the last error line (the person has read it).
     func dismissProblem() {
         lastProblem = nil
@@ -150,8 +191,13 @@ final class CaptureCenter {
 
     /// Remembers a capture's outcome for the strip, if it has something to say.
     private func noteResult(_ entry: InboxEntry) {
+        // A newer result must not hide behind an older answer (the answer ranks above a result on the strip).
+        if entry.outcome != .answered { unreadAnswer = nil }
         switch entry.outcome {
         case .taskSuggested?, .noteFiled?, .questionOpen?: recent = RecentCapture(entry: entry, at: Date())
+        case .answered?:
+            unreadAnswer = entry
+            recent = nil
         default: recent = nil
         }
     }

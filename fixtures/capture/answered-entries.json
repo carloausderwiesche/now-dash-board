@@ -1,0 +1,53 @@
+{
+  "description": "Raw capture files with an answer, and what reading them gives (docs/capture-format.md, 3 and 12).",
+  "cases": [
+    {
+      "description": "An answered question: text, sources one per line, confidence as text.",
+      "file": "---\ncaptured: 2026-11-26T13:05\noutcome: answered\nanswer: 'It is on 3 June: see Anna.'\nsources: |-\n  Wiki/People/Anna.md\n  Notes/Meetings/Sync.md\nanswer_confidence: '0.40'\n---\nWhen is Anna's birthday?",
+      "expected": {
+        "outcome": "answered",
+        "text": "When is Anna's birthday?",
+        "answer": "It is on 3 June: see Anna.",
+        "sources": [
+          "Wiki/People/Anna.md",
+          "Notes/Meetings/Sync.md"
+        ],
+        "answer_confidence": 0.4
+      }
+    },
+    {
+      "description": "Answered with nothing found: no sources, and no confidence is fine.",
+      "file": "---\ncaptured: 2026-11-26T13:05\noutcome: answered\nanswer: I don't know from your notes.\n---\nWifi password?",
+      "expected": {
+        "outcome": "answered",
+        "text": "Wifi password?",
+        "answer": "I don't know from your notes.",
+        "sources": [],
+        "answer_confidence": null
+      }
+    },
+    {
+      "description": "A confidence that isn't a number is read as missing.",
+      "file": "---\ncaptured: 2026-11-26T13:05\noutcome: answered\nanswer: x\nanswer_confidence: high\n---\nQ?",
+      "expected": {
+        "outcome": "answered",
+        "text": "Q?",
+        "answer": "x",
+        "sources": [],
+        "answer_confidence": null
+      }
+    },
+    {
+      "description": "An open question (answering failed) has a notice and no answer.",
+      "file": "---\ncaptured: 2026-11-26T13:05\noutcome: question-open\nnotice: \"Couldn't answer from your notes: Claude took too long to answer.\"\n---\nQ?",
+      "expected": {
+        "outcome": "question-open",
+        "text": "Q?",
+        "answer": null,
+        "sources": [],
+        "answer_confidence": null,
+        "notice": "Couldn't answer from your notes: Claude took too long to answer."
+      }
+    }
+  ]
+}

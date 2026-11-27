@@ -1,0 +1,26 @@
+{
+  "description": "Confidence is clamped to 0..1; a known answer below 0.5 is unsure.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task"
+  },
+  "input": {
+    "known": true,
+    "answer": "Maybe.",
+    "sources": [
+      "Wiki/People/Anna.md"
+    ],
+    "confidence": -3
+  },
+  "expected": {
+    "known": true,
+    "text": "Maybe.",
+    "sources": [
+      "Wiki/People/Anna.md"
+    ],
+    "confidence": 0,
+    "refused_sources": 0,
+    "unsure": true
+  }
+}

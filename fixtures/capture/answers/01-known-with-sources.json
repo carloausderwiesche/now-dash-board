@@ -1,0 +1,28 @@
+{
+  "description": "A known answer keeps its sources when they are notes that exist.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task"
+  },
+  "input": {
+    "known": true,
+    "answer": "3 June.",
+    "sources": [
+      "Wiki/People/Anna.md",
+      "Notes/Meetings/Sync.md"
+    ],
+    "confidence": 0.9
+  },
+  "expected": {
+    "known": true,
+    "text": "3 June.",
+    "sources": [
+      "Wiki/People/Anna.md",
+      "Notes/Meetings/Sync.md"
+    ],
+    "confidence": 0.9,
+    "refused_sources": 0,
+    "unsure": false
+  }
+}

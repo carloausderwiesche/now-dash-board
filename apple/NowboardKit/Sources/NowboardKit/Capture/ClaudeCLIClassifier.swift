@@ -81,25 +81,40 @@ public struct ClaudeCLIClassifier: Classifier {
         return answer
     }
 
+    /// Same, but the tool may read the vault (and only read it): see `ClaudeCLI.readOnlyArguments`.
+    public func structuredReadingVault(prompt: String, schema: JSONValue, vault: URL, timeout: Duration) async throws(ClassifierError) -> Data {
+        let output = try await runTool(ClaudeCLI.readOnlyArguments(prompt: prompt, schema: schema), workingDirectory: vault, timeout: timeout)
+        let (answer, diagnostics) = try ClaudeCLI.structuredOutput(output.stdout)
+        onDiagnostics?(diagnostics)
+        return answer
+    }
+
     /// Runs the tool once in a new empty folder and returns what it printed. A failure (not found, a timeout,
     /// an error code, an error the tool reports) is thrown with a sentence.
-    private func runTool(_ arguments: [String]) async throws(ClassifierError) -> ProcessOutput {
+    ///
+    /// `workingDirectory` nil (the usual case) means a new, empty folder. Answering questions passes the vault
+    /// instead, with arguments that only allow reading it.
+    private func runTool(_ arguments: [String], workingDirectory: URL? = nil, timeout customTimeout: Duration? = nil)
+        async throws(ClassifierError) -> ProcessOutput
+    {
         guard let executable = await locateExecutable() else { throw .cliNotFound }
 
-        // The tool runs in a new, empty folder, so it can't see (or be
+        // Normally the tool runs in a new, empty folder, so it can't see (or be
         // tempted by) any of our files. It's deleted afterwards, whatever happens.
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("nowboard-classify-\(UUID().uuidString)")
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        } catch {
-            throw .unreadableOutput("couldn't make a temporary folder: \(error.localizedDescription)")
+        let folder = workingDirectory ?? FileManager.default.temporaryDirectory.appendingPathComponent("nowboard-classify-\(UUID().uuidString)")
+        if workingDirectory == nil {
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            } catch {
+                throw .unreadableOutput("couldn't make a temporary folder: \(error.localizedDescription)")
+            }
         }
-        defer { try? FileManager.default.removeItem(at: folder) }
+        defer { if workingDirectory == nil { try? FileManager.default.removeItem(at: folder) } }
 
         let output: ProcessOutput
         do {
             output = try await runner.run(
-                executable: executable, arguments: arguments, workingDirectory: folder, timeout: timeout)
+                executable: executable, arguments: arguments, workingDirectory: folder, timeout: customTimeout ?? timeout)
         } catch {
             // Swift note: with typed throws, `error` here is a `ProcessRunError`.
             switch error {

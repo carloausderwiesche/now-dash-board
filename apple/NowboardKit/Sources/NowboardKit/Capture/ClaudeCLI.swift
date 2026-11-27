@@ -115,6 +115,41 @@ public enum ClaudeCLI {
         ]
     }
 
+    /// The tools the answering run may use: reading and searching, nothing else (ADR 0021).
+    public static let readOnlyTools = ["Read", "Grep", "Glob"]
+
+    /// What the answering run may not read even though it is inside the vault: the app's hidden history (copies
+    /// of old notes), Obsidian's settings, and then **every** hidden file or folder at any depth (`.git` can hold a
+    /// token in a remote URL, `.env`, `.trash`, `.claude`…). The first two are named on their own as well, so
+    /// they stay refused if the general patterns ever behave differently in a new version of the tool.
+    public static let deniedReads = ["Read(./.nowboard/**)", "Read(./.obsidian/**)", "Read(**/.*/**)", "Read(**/.*)"]
+
+    /// Arguments for a run that reads the vault itself (the folder the tool runs in must be the vault):
+    ///
+    ///     -p <prompt> --output-format json --json-schema <schema> --no-session-persistence
+    ///     --tools Read,Grep,Glob --allowedTools Read(./**) Grep(./**) Glob(./**)
+    ///     --disallowedTools <deniedReads> --permission-mode dontAsk --safe-mode
+    ///
+    /// Why each part (measured in ADR 0021): `--tools` leaves the tool no way to write, run a command or
+    /// reach the network. The `./**` rules limit even reading to the vault: with a bare `Read` the tool
+    /// read `/etc/hosts` and folders next to the vault when asked to. `dontAsk` turns every other
+    /// request into a refusal, since nobody is there to click Allow.
+    public static func readOnlyArguments(prompt: String, schema: JSONValue) -> [String] {
+        [
+            "-p", prompt,
+            "--output-format", "json",
+            "--json-schema", schema.jsonString(),
+            "--no-session-persistence",
+            "--tools", readOnlyTools.joined(separator: ","),
+            "--allowedTools",
+        ] + readOnlyTools.map { "\($0)(./**)" } + [
+            "--disallowedTools",
+        ] + deniedReads + [
+            "--permission-mode", "dontAsk",
+            "--safe-mode",
+        ]
+    }
+
     /// A reading of the tool's output.
     public struct Parsed: Equatable, Sendable {
         public var result: CaptureResult

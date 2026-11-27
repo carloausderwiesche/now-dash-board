@@ -1,0 +1,24 @@
+{
+  "description": "A known answer whose only source isn't a note in the vault is a guess: it becomes \"I don't know\", confidence at most 0.3.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task"
+  },
+  "input": {
+    "known": true,
+    "answer": "3 June.",
+    "sources": [
+      "Wiki/People/Nobody.md"
+    ],
+    "confidence": 0.95
+  },
+  "expected": {
+    "known": false,
+    "text_starts_with": "I don't know from your notes.",
+    "sources": [],
+    "confidence": 0.3,
+    "refused_sources": 1,
+    "unsure": false
+  }
+}

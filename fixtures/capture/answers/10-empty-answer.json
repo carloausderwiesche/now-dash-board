@@ -1,0 +1,19 @@
+{
+  "description": "An empty answer is an error.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task"
+  },
+  "input": {
+    "known": true,
+    "answer": "  ",
+    "sources": [
+      "Wiki/People/Anna.md"
+    ],
+    "confidence": 0.5
+  },
+  "expected": {
+    "error": true
+  }
+}

@@ -100,6 +100,8 @@ public final class CapturePipeline: Sendable {
     private let onChange: (@Sendable (InboxEntry) -> Void)?
     /// Keeps `_vault-guide.md` current after a note is filed (optional; a failure never matters to the capture).
     private let guide: GuideMaintainer?
+    /// Answers questions from the vault (optional: without one a question stays `question-open`).
+    private let answerer: (any VaultAnswerer)?
     private let queue = SerialQueue()
 
     /// - `categoryIds`: the board's categories right now (asked at each use).
@@ -107,9 +109,10 @@ public final class CapturePipeline: Sendable {
     public init(
         config: VaultConfig, classifier: any Classifier, categoryIds: @escaping @Sendable () -> [String],
         now: @escaping @Sendable () -> Date = { Date() }, timeZone: TimeZone = .current,
-        onChange: (@Sendable (InboxEntry) -> Void)? = nil, guide: GuideMaintainer? = nil
+        onChange: (@Sendable (InboxEntry) -> Void)? = nil, guide: GuideMaintainer? = nil, answerer: (any VaultAnswerer)? = nil
     ) {
         self.guide = guide
+        self.answerer = answerer
         self.config = config
         self.classifier = classifier
         self.categoryIds = categoryIds
@@ -168,6 +171,26 @@ public final class CapturePipeline: Sendable {
         }
         if outcome.1 { _ = await guide?.update() }
         return outcome.0
+    }
+
+    /// Tries again to answer a question that is `question-open` (the first try failed, for example offline).
+    @discardableResult
+    public func answerQuestion(_ id: String) async throws(PipelineError) -> CaptureReport {
+        guard answerer != nil else { throw .io("Answering from the vault isn't set up.") }
+        let problem = try await serially { () async throws(PipelineError) -> CaptureProblem? in
+            let current = try self.read(id)
+            guard current.outcome == .questionOpen else { throw .notWaiting(id) }
+            let update = await self.answerUpdate(for: current)
+            do {
+                _ = try self.record(id, update)
+                return nil
+            } catch let error as PipelineError {
+                return .filing(error.errorDescription ?? "unknown error")
+            } catch {
+                return .filing(error.localizedDescription)
+            }
+        }
+        return CaptureReport(entry: entry(id), problem: problem)
     }
 
     /// Leaves a capture alone for good: outcome `skipped`. For one the app
@@ -248,7 +271,13 @@ public final class CapturePipeline: Sendable {
 
         // (c) Apply, and (d) write down what happened.
         do {
-            let update = try apply(result, to: current)
+            // A question is answered from the vault (ADR 0021); it's the only step that is asynchronous.
+            let update: InboxUpdate
+            if result.effectiveKind == .question, answerer != nil {
+                update = await answerUpdate(for: current)
+            } else {
+                update = try apply(result, to: current)
+            }
             _ = try record(id, update)
             return (nil, update.outcome == .noteFiled)
         } catch let error as PipelineError {
@@ -267,9 +296,28 @@ public final class CapturePipeline: Sendable {
         switch result.kind {
         case .task: return try fileTask(result, from: entry)
         case .note: return try fileNote(result, from: entry)
-        // Answering from the vault comes later: for now the question stays open.
+        // (Without an answerer: the question stays open. With one, `process` answers it before this is reached.)
         case .question: return InboxUpdate(.questionOpen)
         case .unclear: return InboxUpdate(.waitingForAnswer, [.init("follow_up", result.question)])  // (already handled above)
+        }
+    }
+
+    // MARK: Questions
+
+    /// Asks the answerer and says what to record: `answered` with the answer, its notes and how sure it was, or,
+    /// if that failed, `question-open` with a notice saying why. Never throws: a failed answer never loses the
+    /// capture, which is already saved.
+    private func answerUpdate(for entry: InboxEntry) async -> InboxUpdate {
+        guard let answerer else { return InboxUpdate(.questionOpen) }
+        do {
+            let answer = try await answerer.answer(question: entry.text, config: config, today: now())
+            var fields: [InboxUpdate.Field] = [.init("answer", answer.text), .init("answer_confidence", String(format: "%.2f", answer.confidence))]
+            if !answer.sources.isEmpty { fields.append(.init("sources", answer.sources.joined(separator: "\n"))) }
+            return InboxUpdate(.answered, fields)
+        } catch {
+            // Cut short: the reason can come from the tool's own output.
+            let why = String((error.errorDescription ?? "unknown error").prefix(200))
+            return InboxUpdate(.questionOpen, [.init("notice", "Couldn't answer from your notes: \(why)")])
         }
     }
 

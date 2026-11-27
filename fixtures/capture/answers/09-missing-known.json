@@ -1,0 +1,16 @@
+{
+  "description": "A missing `known` is an error.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task"
+  },
+  "input": {
+    "answer": "x",
+    "sources": [],
+    "confidence": 0.5
+  },
+  "expected": {
+    "error": true
+  }
+}

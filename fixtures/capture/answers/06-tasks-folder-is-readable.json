@@ -1,0 +1,26 @@
+{
+  "description": "A note in the Tasks folder may be a source: it is the person's own text.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task"
+  },
+  "input": {
+    "known": true,
+    "answer": "x",
+    "sources": [
+      "Notes/Tasks/Call dentist.md"
+    ],
+    "confidence": 0.8
+  },
+  "expected": {
+    "known": true,
+    "text": "x",
+    "sources": [
+      "Notes/Tasks/Call dentist.md"
+    ],
+    "confidence": 0.8,
+    "refused_sources": 0,
+    "unsure": false
+  }
+}

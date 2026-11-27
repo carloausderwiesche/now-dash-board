@@ -107,14 +107,14 @@ private func recent(_ e: InboxEntry, secondsAgo: Double = 1, category: String? =
     #expect(CaptureStrip.decide(CaptureStripInput(recent: recent(e, secondsAgo: 60), now: t0)) == nil)
 }
 
-@Test func aQuestionResultIsHonestThatAnsweringComesLater() {
+@Test func anOpenQuestionSaysItWasNotAnsweredYet() {
     let e = entry("q.md", outcome: .questionOpen)
     guard case .questionLater(let id, let message)? = CaptureStrip.decide(CaptureStripInput(recent: recent(e), now: t0)) else {
         Issue.record("expected the question line")
         return
     }
     #expect(id == "q.md")
-    #expect(message.contains("later version"))
+    #expect(message.contains("wasn't answered yet"))
 }
 
 @Test func outcomesThatNeedNoLineGiveNoStrip() {
@@ -191,4 +191,50 @@ private func recent(_ e: InboxEntry, secondsAgo: Double = 1, category: String? =
     if case .result? = CaptureStrip.decide(CaptureStripInput(recent: done, now: t0, sessionRunning: true)) {} else { Issue.record("expected a result") }
     // After the session: the question is back, ahead of the result, as before.
     if case .question? = CaptureStrip.decide(CaptureStripInput(openQuestion: q, waitingCount: 1, recent: done, now: t0, sessionRunning: false)) {} else { Issue.record("expected the question") }
+}
+
+// MARK: - Answers to questions
+
+private func answered(_ sources: [String] = ["Wiki/People/Anna.md"], confidence: Double? = 0.9, notice: String? = nil) -> InboxEntry {
+    var e = entry("q.md", text: "When is Anna's birthday?", outcome: .answered, notice: notice)
+    e.answerText = "3 June."
+    e.answerSources = sources
+    e.answerConfidence = confidence
+    return e
+}
+
+@Test func anAnswerShowsWithItsQuestionAndSourcesAndDoesNotFade() {
+    let e = answered()
+    // Long after it arrived: still there (unlike a result line).
+    guard case .answer(let id, let question, let text, let sources, let unsure)? = CaptureStrip.decide(CaptureStripInput(answered: e, now: t0))
+    else { Issue.record("expected the answer"); return }
+    #expect(id == "q.md" && question == "When is Anna's birthday?" && text == "3 June." && sources == ["Wiki/People/Anna.md"] && !unsure)
+}
+
+@Test func anAnswerWaitsForTheEndOfAFocusSessionAndThenShows() {
+    let e = answered()
+    #expect(CaptureStrip.decide(CaptureStripInput(answered: e, now: t0, sessionRunning: true)) == nil)
+    if case .answer? = CaptureStrip.decide(CaptureStripInput(answered: e, now: t0, sessionRunning: false)) {} else { Issue.record("expected the answer") }
+}
+
+@Test func anAnswerComesAfterSortingErrorsAndOpenQuestions() {
+    let e = answered()
+    #expect(CaptureStrip.decide(CaptureStripInput(pending: 1, answered: e, now: t0)) == .sorting)
+    if case .problem? = CaptureStrip.decide(CaptureStripInput(problem: "x", answered: e, now: t0)) {} else { Issue.record("expected the error") }
+    let q = entry("w.md", outcome: .waitingForAnswer, followUp: "Which?")
+    if case .question? = CaptureStrip.decide(CaptureStripInput(openQuestion: q, waitingCount: 1, answered: e, now: t0)) {} else { Issue.record("expected the question") }
+}
+
+@Test func anUnsureAnswerIsMarkedButAnIDontKnowIsNot() {
+    if case .answer(_, _, _, _, let unsure)? = CaptureStrip.decide(CaptureStripInput(answered: answered(confidence: 0.3), now: t0)) { #expect(unsure) } else { Issue.record("expected the answer") }
+    // Nothing found has no sources and a low confidence by design: that's not "unsure", it's "not in your notes".
+    if case .answer(_, _, _, let sources, let unsure)? = CaptureStrip.decide(CaptureStripInput(answered: answered([], confidence: 0.1), now: t0)) {
+        #expect(sources.isEmpty && !unsure)
+    } else { Issue.record("expected the answer") }
+}
+
+@Test func theInboxSaysWhereAnAnswerCameFrom() {
+    #expect(InboxText.outcome(answered(), categoryName: nil) == "Answered from 1 note")
+    #expect(InboxText.outcome(answered(["a.md", "b.md"]), categoryName: nil) == "Answered from 2 notes")
+    #expect(InboxText.outcome(answered([]), categoryName: nil) == "Answered: not in your notes")
 }

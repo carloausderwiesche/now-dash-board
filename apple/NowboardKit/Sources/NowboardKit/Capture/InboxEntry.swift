@@ -11,8 +11,8 @@ public enum InboxOutcome: String, Sendable, CaseIterable {
     case answered
     case waitingForAnswer = "waiting-for-answer"
     case skipped
-    /// It's a question. Answering from the vault isn't built yet, so it
-    /// waits, and nothing was filed (spec 3).
+    /// It's a question that hasn't been answered: answering failed (no notes to read, the tool was down), or
+    /// answering isn't set up. Nothing was filed (spec 3). `CapturePipeline.answerQuestion` tries again.
     case questionOpen = "question-open"
 }
 
@@ -37,7 +37,9 @@ public struct InboxUpdate: Sendable, Equatable {
     }
 
     /// The fields only a filed result has. Every update that doesn't set them removes them.
-    static let resultKeys = ["follow_up", "task", "task_sha", "note", "note_sha", "daily_note", "daily_line", "notice"]
+    static let resultKeys = [
+        "follow_up", "task", "task_sha", "note", "note_sha", "daily_note", "daily_line", "notice", "answer", "sources", "answer_confidence",
+    ]
 
     /// The same update with every result field that isn't mentioned removed.
     func clearingTheRest() -> InboxUpdate {
@@ -73,12 +75,22 @@ public struct InboxEntry: Equatable, Sendable {
     public var dailyLine: String?
     /// Something the person should know: a folder that couldn't be used, a daily note that couldn't be updated.
     public var notice: String?
+    /// The answer to a question, from the vault (`answered`), and the notes it came from (vault-relative paths).
+    /// No sources means the notes don't say ("I don't know from your notes").
+    public var answerText: String?
+    public var answerSources: [String]
+    /// How sure the AI was, 0 to 1.
+    public var answerConfidence: Double?
 
     public init(
         id: String, text: String, captured: String? = nil, outcome: InboxOutcome? = nil, followUp: String? = nil,
         taskFile: String? = nil, taskDigest: String? = nil, notePath: String? = nil, noteDigest: String? = nil, dailyNote: String? = nil,
-        dailyLine: String? = nil, notice: String? = nil
+        dailyLine: String? = nil, notice: String? = nil, answerText: String? = nil, answerSources: [String] = [],
+        answerConfidence: Double? = nil
     ) {
+        self.answerText = answerText
+        self.answerSources = answerSources
+        self.answerConfidence = answerConfidence
         self.id = id
         self.text = text
         self.captured = captured
@@ -109,7 +121,13 @@ public struct InboxEntry: Equatable, Sendable {
             outcome: fieldText(fields["outcome"]).flatMap { InboxOutcome(rawValue: $0) },
             followUp: fieldText(fields["follow_up"]), taskFile: fieldText(fields["task"]), taskDigest: fieldText(fields["task_sha"]), notePath: fieldText(fields["note"]),
             noteDigest: fieldText(fields["note_sha"]), dailyNote: fieldText(fields["daily_note"]),
-            dailyLine: fieldText(fields["daily_line"]), notice: fieldText(fields["notice"]))
+            dailyLine: fieldText(fields["daily_line"]), notice: fieldText(fields["notice"]), answerText: fieldText(fields["answer"]),
+            answerSources: sourceList(fieldText(fields["sources"])), answerConfidence: fieldText(fields["answer_confidence"]).flatMap { Double($0) })
+    }
+
+    /// The sources as written in the file: one path per line (a path can't hold a line break, spec 5).
+    static func sourceList(_ text: String?) -> [String] {
+        (text ?? "").split(whereSeparator: \.isNewline).map { String($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
     /// The file text with an update written into its frontmatter. Only the

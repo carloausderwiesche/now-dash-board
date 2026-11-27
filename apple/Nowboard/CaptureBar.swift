@@ -113,8 +113,8 @@
             }
             return CaptureStripInput(
                 pending: center.pending, problem: center.lastProblem, textUnsaved: center.unsavedText != nil,
-                openQuestion: center.openQuestion, waitingCount: center.waitingCount, recent: recent, now: now,
-                sessionRunning: sessionRunning)
+                openQuestion: center.openQuestion, waitingCount: center.waitingCount, recent: recent, answered: center.unreadAnswer,
+                now: now, sessionRunning: sessionRunning)
         }
 
     }
@@ -200,9 +200,18 @@
                 .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radiusSmall + 4))
                 .overlay(RoundedRectangle(cornerRadius: theme.radiusSmall + 4).strokeBorder(theme.line, lineWidth: 1))
 
-            case .questionLater(_, let message):
+            case .answer(_, let question, let text, let sources, let unsure):
+                answerCard(theme, question: question, text: text, sources: sources, unsure: unsure)
+
+            case .questionLater(let id, let message):
                 HStack(spacing: 14) {
                     Text(message).frame(maxWidth: .infinity, alignment: .leading)
+                    if center.canAnswerQuestions {
+                        Button("Try again") { center.retryAnswer(id) }
+                            .buttonStyle(.pointer)
+                            .fontWeight(.semibold)
+                            .underline()
+                    }
                     Button { center.dismissRecent() } label: {
                         Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
                     }
@@ -214,6 +223,70 @@
                 .padding(.horizontal, 16)
                 .frame(minHeight: 40)
             }
+        }
+
+        /// An answer from the notes: the question in small type, the answer, and the notes it came from. Clicking a
+        /// source shows that note in Finder (simpler than an obsidian:// link, which needs the vault to be known to
+        /// Obsidian under its folder name, and it works for any app the person opens .md files with).
+        private func answerCard(_ theme: Theme, question: String, text: String, sources: [String], unsure: Bool) -> some View {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 8) {
+                    Text("“\(question.trimmingCharacters(in: .whitespacesAndNewlines))”")
+                        .lineLimit(1)
+                        .font(theme.font(12))
+                        .foregroundStyle(theme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button { center.dismissAnswer() } label: {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                    }
+                    .buttonStyle(.pointer)
+                    .foregroundStyle(theme.muted)
+                    .accessibilityLabel("Close")
+                }
+                // A short answer is plain text; a long one scrolls in a box of fixed height.
+                let body = Text(text)
+                    .font(theme.font(16, .medium))
+                    .foregroundStyle(theme.ink)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if text.count > 450 {
+                    ScrollView { body }.frame(height: 180)
+                } else {
+                    body
+                }
+                if unsure {
+                    Text("Not sure about this one. Check the notes.").font(theme.font(12)).foregroundStyle(theme.muted)
+                }
+                if !sources.isEmpty {
+                    // Many sources scroll sideways instead of widening the strip.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                      HStack(spacing: 8) {
+                        Text("From").font(theme.font(12)).foregroundStyle(theme.muted)
+                        ForEach(sources, id: \.self) { path in
+                            Button { reveal(path) } label: {
+                                Text(path.split(separator: "/").last.map { String($0.dropLast(3)) } ?? path)
+                                    .font(theme.font(12, .medium))
+                                    .foregroundStyle(theme.ink)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 10)
+                                    .frame(height: 26)
+                                    .background(theme.hover, in: RoundedRectangle(cornerRadius: theme.radiusSmall))
+                            }
+                            .buttonStyle(.pointer)
+                            .help("Show \(path) in Finder")
+                        }
+                      }
+                    }
+                }
+            }
+            .padding(16)
+            .background(theme.surface, in: RoundedRectangle(cornerRadius: theme.radiusLarge))
+            .overlay(RoundedRectangle(cornerRadius: theme.radiusLarge).strokeBorder(theme.line, lineWidth: 1))
+        }
+
+        private func reveal(_ path: String) {
+            guard let url = center.sourceURL(path), FileManager.default.fileExists(atPath: url.path) else { return }
+            NSWorkspace.shared.activateFileViewerSelecting([url])
         }
 
         /// A light button on the dark strip.
