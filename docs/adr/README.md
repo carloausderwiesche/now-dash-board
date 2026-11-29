@@ -50,4 +50,4 @@ ADRs aren't edited after they're accepted, except for their status. To change a 
 | [0020](0020-the-ai-may-tidy-the-vault-but-never-delete.md) | The AI may tidy the vault, but never delete | Accepted |
 | [0021](0021-questions-answered-by-a-read-only-search-of-the-vault.md) | Questions are answered by a read-only search of the vault | Accepted |
 | [0022](0022-local-music-folder.md) | Music is a folder of audio files on the Mac | Accepted |
-| [0023](0023-task-due-date.md) | Tasks get an optional due date | Proposed |
+| [0023](0023-task-due-date.md) | Tasks get an optional due date | Accepted |

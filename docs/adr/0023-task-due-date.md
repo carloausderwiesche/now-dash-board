@@ -1,7 +1,7 @@
 # 0023. Tasks get an optional due date
 
 - **Date:** 2026-11-29
-- **Status:** Proposed
+- **Status:** Accepted
 
 ## Context
 
