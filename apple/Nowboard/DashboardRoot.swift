@@ -36,6 +36,8 @@
         @State private var teams = TeamsUnreadModel()
         /// Blocking distracting sites during a focus session (through a helper the user approves once).
         @State private var siteBlock = SiteBlockModel()
+        /// The music (its box is on the Dashboard page; it keeps playing on the other pages). Separate from the focus session.
+        @State private var music = DashboardRoot.makeMusic()
 
         /// Debug builds can open on another page: `-page tasks`.
         private static var firstPage: DashboardPage {
@@ -100,12 +102,29 @@
             .environment(focus)
             .environment(teams)
             .environment(siteBlock)
+            .environment(music)
+            .task {
+                await music.attach(to: store)
+                #if DEBUG
+                    if DebugDemoMusic.isOn, DebugSnapshot.argument("musicPlaying") == "true" { music.togglePlay() }
+                #endif
+            }
+            .onChange(of: store.settings.musicFolder) { Task { await music.reload() } }
             // Tidying waits while a focus session runs (also enforced inside the model).
             .onChange(of: focus.session.isRunning) { tidy?.sessionRunning = focus.session.isRunning }
             // Switching blocking on or off, or changing the list, while a session runs counts at once.
             .onChange(of: store.settings.blockSites) { siteBlock.update(until: focus.runningEnd, entries: blockEntries(focus.runningEnd)) }
             .onChange(of: store.settings.blockedSites) { siteBlock.update(until: focus.runningEnd, entries: blockEntries(focus.runningEnd)) }
             .onChange(of: store.settings.categories.map(\.id)) { _, ids in categoryIds.set(ids) }
+        }
+
+        // MARK: - Music
+
+        private static func makeMusic() -> MusicModel {
+            #if DEBUG
+                if DebugDemoMusic.isOn { return DebugDemoMusic.makeModel() }
+            #endif
+            return MusicModel(player: AVMusicPlayer(), home: URL(fileURLWithPath: ClaudeSupport.home))
         }
 
         // MARK: - Site blocking

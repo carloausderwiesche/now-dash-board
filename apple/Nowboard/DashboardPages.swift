@@ -22,6 +22,7 @@
             [
                 DashboardBox(id: "focus-session") { AnyView(FocusSessionBox()) },
                 DashboardBox(id: "teams-unread") { AnyView(TeamsBox()) },
+                DashboardBox(id: "music") { AnyView(MusicBox()) },
             ]
         }
     }

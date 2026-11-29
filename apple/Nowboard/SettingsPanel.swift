@@ -72,6 +72,9 @@ struct SettingsPanel: View {
                 Field(label: "Blocked during focus") {
                     BlockedSitesEditor()
                 }
+                Field(label: "Music folder") {
+                    MusicFolderEditor()
+                }
             #endif
             Field(label: "Finished tasks in your daily note") {
                 query(theme: theme)
@@ -490,6 +493,43 @@ struct GripIcon: Shape {
             refused = false
             store.settings.blockedSites = list
             adding = ""
+        }
+    }
+
+    // MARK: - Music folder
+
+    /// Where the Music box looks for songs (docs/adr/0022): the folder in use, a button to pick another and one to
+    /// go back to `~/Music/Nowboard`.
+    private struct MusicFolderEditor: View {
+        @Environment(BoardStore.self) private var store
+        @Environment(MusicModel.self) private var music
+
+        var body: some View {
+            let theme = store.theme
+            VStack(alignment: .leading, spacing: 8) {
+                Text(displayLocation(of: music.folder))
+                    .font(theme.font(12))
+                    .foregroundStyle(theme.muted)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .help(music.folder.path)
+                HStack(spacing: 8) {
+                    SmallButton(title: "Choose…", action: choose)
+                    if store.settings.musicFolder != nil { SmallButton(title: "Use the default") { store.settings.musicFolder = nil } }
+                }
+            }
+        }
+
+        /// The system's folder picker. Runs as its own window, so the settings popover can stay as it is.
+        private func choose() {
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.canCreateDirectories = true
+            panel.allowsMultipleSelection = false
+            panel.prompt = "Use this folder"
+            panel.directoryURL = music.folder
+            if panel.runModal() == .OK, let url = panel.url { store.settings.musicFolder = url.path }
         }
     }
 #endif

@@ -25,6 +25,13 @@ struct DeviceSettings: Codable, Equatable {
     var blockSites = true
     /// The sites to block: base names (`youtube.com`). Each one stands for every name the site uses.
     var blockedSites = BlockedSites.defaults
+    /// Where the music files are (macOS only). Nil = `~/Music/Nowboard`.
+    var musicFolder: String?
+    /// 0 to 1.
+    var musicVolume = 0.7
+    var musicShuffle = false
+    /// The song that played last, as its path in the music folder, so the box starts there next time.
+    var musicLastTrack: String?
 
     private static let key = "settings"
 
@@ -60,6 +67,10 @@ extension DeviceSettings {
         focusSessionData = try c.decodeIfPresent(Data.self, forKey: .focusSessionData)
         blockSites = try c.decodeIfPresent(Bool.self, forKey: .blockSites) ?? true
         blockedSites = try c.decodeIfPresent([String].self, forKey: .blockedSites) ?? BlockedSites.defaults
+        musicFolder = try c.decodeIfPresent(String.self, forKey: .musicFolder)
+        musicVolume = try c.decodeIfPresent(Double.self, forKey: .musicVolume) ?? 0.7
+        musicShuffle = try c.decodeIfPresent(Bool.self, forKey: .musicShuffle) ?? false
+        musicLastTrack = try c.decodeIfPresent(String.self, forKey: .musicLastTrack)
         density = try c.decodeIfPresent(CardDensity.self, forKey: .density)
             ?? (try legacy.decodeIfPresent(Bool.self, forKey: .compact) == true ? .compact : .roomy)
     }
