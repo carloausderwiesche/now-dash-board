@@ -71,7 +71,7 @@
         let model = FocusSessionModel()
         model.attach(to: store)
 
-        let host = NSHostingView(rootView: DashboardPageView().environment(store).environment(model).environment(TeamsUnreadModel(reader: NeverReader())).environment(SiteBlockModel(registration: NeverRegistration(), client: NeverClient())).frame(width: 1400, height: 800))
+        let host = NSHostingView(rootView: DashboardPageView().environment(store).environment(model).environment(TeamsUnreadModel(reader: NeverReader())).environment(SiteBlockModel(registration: NeverRegistration(), client: NeverClient())).environment(MusicModel(player: AVMusicPlayer(), home: FileManager.default.temporaryDirectory, watchesFolder: false)).frame(width: 1400, height: 800))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = host
         window.orderFront(nil)
