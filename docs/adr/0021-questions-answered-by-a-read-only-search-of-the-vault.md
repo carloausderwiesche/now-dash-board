@@ -1,7 +1,7 @@
 # 0021. Questions are answered by a read-only search of the vault
 
 - **Date:** 2026-11-27
-- **Status:** Proposed
+- **Status:** Accepted
 
 ## Context
 
