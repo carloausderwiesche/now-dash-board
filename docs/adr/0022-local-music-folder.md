@@ -1,7 +1,7 @@
 # 0022. Music is a folder of audio files on the Mac
 
 - **Date:** 2026-11-29
-- **Status:** Proposed
+- **Status:** Accepted
 
 ## Context
 
