@@ -1,0 +1,77 @@
+{
+  "description": "Phrases with the date a careful reader gets when today is 2026-11-29, a Sunday, in Europe/Berlin. Used by the pure date checks and by the live check against the claude tool (docs/adr/0023-task-due-date.md).",
+  "today": "2026-11-29",
+  "time_zone": "Europe/Berlin",
+  "cases": [
+    {
+      "text": "Ruf morgen den Zahnarzt an",
+      "expected_due": "2026-11-30",
+      "note": "de, tomorrow"
+    },
+    {
+      "text": "übermorgen Steuerberater anrufen",
+      "expected_due": "2026-12-01",
+      "note": "de, the day after tomorrow"
+    },
+    {
+      "text": "Ey, erinnere mich, ich muss nächste Woche am Mittwoch die Miete überweisen",
+      "expected_due": "2026-12-02",
+      "note": "de, next week + weekday"
+    },
+    {
+      "text": "Freitag Geschenk für Anna kaufen",
+      "expected_due": "2026-12-04",
+      "note": "de, bare weekday = the next one"
+    },
+    {
+      "text": "Bis zum 3.12. den Bericht abgeben",
+      "expected_due": "2026-12-03",
+      "note": "de, day.month"
+    },
+    {
+      "text": "am Montag Meeting vorbereiten",
+      "expected_due": "2026-11-30",
+      "note": "de, weekday, tomorrow's weekday"
+    },
+    {
+      "text": "Heute noch die Rechnung an Müller schicken",
+      "expected_due": "2026-11-29",
+      "note": "de, today"
+    },
+    {
+      "text": "Geburtstag von Mama am 15. Januar, Geschenk besorgen",
+      "expected_due": "2027-01-15",
+      "note": "de, day and month already past this year: next year"
+    },
+    {
+      "text": "in 3 Tagen die Pflanzen gießen",
+      "expected_due": "2026-12-02",
+      "note": "de, relative days"
+    },
+    {
+      "text": "Call the dentist on Thursday",
+      "expected_due": "2026-12-03",
+      "note": "en, bare weekday"
+    },
+    {
+      "text": "Remind me to submit the report by December 15",
+      "expected_due": "2026-12-15",
+      "note": "en, month and day"
+    },
+    {
+      "text": "next week Friday: send the slides to Tom",
+      "expected_due": "2026-12-04",
+      "note": "en, next week + weekday"
+    },
+    {
+      "text": "irgendwann mal das Regal aufbauen",
+      "expected_due": null,
+      "note": "de, vague: no date"
+    },
+    {
+      "text": "Buy oat milk",
+      "expected_due": null,
+      "note": "en, no date"
+    }
+  ]
+}

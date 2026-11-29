@@ -123,6 +123,13 @@ public struct TaskFolder: Sendable {
             fm.set("created", task.created.map(stringNode) ?? nullNode())
         }
         fm.set("done", task.done.map(stringNode) ?? nullNode())
+        // The due date (spec 5.1): set when there is one; removed only if the file's own `due` is a date (one that
+        // isn't a date is someone's text and stays). Written only when it changes, so the file's own spelling stays.
+        if let due = task.due, DueDate.valid(due) != nil {
+            if DueDate.valid(fieldText(fm["due"])) != due { fm.set("due", stringNode(due)) }
+        } else if DueDate.valid(fieldText(fm["due"])) != nil {
+            fm.remove("due")
+        }
         if task.focus {
             fm.set("focus", .scalar(.init("true", .implicit, .plain)))
         } else {

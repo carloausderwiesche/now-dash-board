@@ -22,7 +22,8 @@ public struct BoardLists: Equatable, Sendable {
     public init(tasks: [BoardTask], today day: String, recentSince: String? = nil) {
         let sorted = BoardLists.sorted(tasks)
         today = sorted.filter { $0.status == .today }
-        suggested = sorted.filter { $0.status == .suggested }
+        // Suggested: dated tasks first, soonest first (the app's display rule; the file format doesn't ask for it).
+        suggested = DueDate.sortedByDueDate(sorted.filter { $0.status == .suggested })
         backlog = sorted.filter { $0.status == .backlog }
         // Timestamps sort as text: "2026-11-24T15:30" > "2026-11-24T09:00".
         let done = sorted.filter { $0.status == .done }.sorted { ($0.done ?? "") > ($1.done ?? "") }

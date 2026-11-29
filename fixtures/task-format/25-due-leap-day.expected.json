@@ -1,0 +1,19 @@
+{
+  "description": "29 February exists only in leap years: 2028 is a date.",
+  "file": "Pay rent.md",
+  "task": {
+    "title": "Pay rent",
+    "status": "backlog",
+    "area": "personal",
+    "focus": false,
+    "order": 1,
+    "created": "2026-11-21T08:00",
+    "done": null,
+    "due": "2028-02-29",
+    "project": null,
+    "from": null,
+    "private": false,
+    "items": [],
+    "notes": ""
+  }
+}

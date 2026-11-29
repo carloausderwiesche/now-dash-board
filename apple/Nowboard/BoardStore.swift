@@ -425,6 +425,15 @@ final class BoardStore {
         save([task])
     }
 
+    /// Sets or removes a task's due date (`YYYY-MM-DD`, or nil). Anything that isn't a real date is ignored.
+    func setDue(_ id: String, to due: String?) {
+        guard var t = task(id) else { return }
+        let new = due.flatMap { DueDate.valid($0) }
+        guard due == nil || new != nil, t.due != new else { return }
+        t.due = new
+        save([t])
+    }
+
     /// The next category (tapping a card's dot).
     func cycleCategory(_ id: String) {
         guard var t = task(id) else { return }

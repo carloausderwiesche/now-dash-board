@@ -51,6 +51,8 @@ public struct BoardTask: Sendable, Equatable {
     public var created: String?
     /// When it was finished (`done:` in the file).
     public var done: String?
+    /// The day it is due, `YYYY-MM-DD` (spec 4.5). Always a valid date or nil.
+    public var due: String?
     public var project: String?
     public var from: String?
     /// `#private` appears somewhere in the body. Computed when reading.
@@ -69,6 +71,7 @@ public struct BoardTask: Sendable, Equatable {
         order: Double? = nil,
         created: String? = nil,
         done: String? = nil,
+        due: String? = nil,
         project: String? = nil,
         from: String? = nil,
         isPrivate: Bool = false,
@@ -83,6 +86,7 @@ public struct BoardTask: Sendable, Equatable {
         self.order = order
         self.created = created
         self.done = done
+        self.due = due
         self.project = project
         self.from = from
         self.isPrivate = isPrivate

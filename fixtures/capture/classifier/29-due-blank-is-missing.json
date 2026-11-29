@@ -1,0 +1,29 @@
+{
+  "description": "A blank or null due and due_text are missing, like any optional string.",
+  "categories": [
+    "personal",
+    "work"
+  ],
+  "input": {
+    "kind": "task",
+    "title": "Pay rent",
+    "area": "work",
+    "confidence": 0.9,
+    "due": "   ",
+    "due_text": null
+  },
+  "expected": {
+    "kind": "task",
+    "title": "Pay rent",
+    "body": null,
+    "area": "work",
+    "status": null,
+    "folder": null,
+    "confidence": 0.9,
+    "follow_up": null,
+    "needs_question": false,
+    "question": null,
+    "due": null,
+    "due_text": null
+  }
+}

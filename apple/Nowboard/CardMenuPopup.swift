@@ -79,11 +79,13 @@
         var icon: MenuIcon?
         var danger = false
         var enabled = true
+        /// The menu stays open after this row (it opens something inside the menu).
+        var keepsOpen = false
         let action: () -> Void
     }
 
     private enum MenuIcon {
-        case up, down, focus, pause, done, external, trash
+        case up, down, focus, pause, done, external, trash, calendar
     }
 
     struct CardMenuPopup: View {
@@ -93,6 +95,8 @@
         /// The row under the pointer or picked with the arrow keys.
         @State private var highlighted: Int?
         @State private var hoverCategory: String?
+        /// Showing the date picker in place of the rows.
+        @State private var dating = false
         @FocusState private var focused: Bool
 
         var body: some View {
@@ -100,6 +104,11 @@
             let groups = groups()
             let rows = groups.flatMap { $0 }
             VStack(alignment: .leading, spacing: 0) {
+              if dating {
+                // The picker where the rows were: pick a day (it is set and the menu closes) or remove the date.
+                DueDatePicker(taskID: task.id) { store.menu = nil }
+                    .padding(8)
+              } else {
                 categories(theme: theme)
                 ForEach(Array(groups.enumerated()), id: \.offset) { g, group in
                     Rectangle().fill(theme.line).frame(height: 1).padding(.vertical, 4).padding(.horizontal, 6)
@@ -111,6 +120,7 @@
                             }
                     }
                 }
+              }
             }
             .padding(6)
             .frame(width: 232)
@@ -128,21 +138,24 @@
                 return .handled
             }
             .onKeyPress(.downArrow) {
+                guard !dating else { return .ignored }
                 highlighted = next(after: highlighted, in: rows, step: 1)
                 return .handled
             }
             .onKeyPress(.upArrow) {
+                guard !dating else { return .ignored }
                 highlighted = next(after: highlighted, in: rows, step: -1)
                 return .handled
             }
             .onKeyPress(.return) {
+                guard !dating else { return .ignored }
                 if let i = highlighted, rows[i].enabled { run(rows[i]) }
                 return .handled
             }
             // 1–6 (or ⌘1–⌘6) pick a category, in the order of the dots.
             .onKeyPress(characters: .decimalDigits) { press in
                 let cats = store.settings.categories
-                guard let n = Int(press.characters), (1...cats.count).contains(n) else { return .ignored }
+                guard !dating, let n = Int(press.characters), (1...cats.count).contains(n) else { return .ignored }
                 store.menu = nil
                 store.setCategory(task.id, to: cats[n - 1].id)
                 return .handled
@@ -162,7 +175,7 @@
         }
 
         private func run(_ item: Item) {
-            store.menu = nil
+            if !item.keepsOpen { store.menu = nil }
             item.action()
         }
 
@@ -182,6 +195,9 @@
                         : Item(text: "Focus on this now", icon: .focus) { store.toggleFocus(id) })
             }
             first.append(Item(text: "Mark done", icon: .done) { store.finish(id) })
+            // The due date: a picker opens in place of the menu.
+            first.append(Item(text: task.due == nil ? "Set date…" : "Change date…", icon: .calendar, keepsOpen: true) { dating = true })
+            if task.due != nil { first.append(Item(text: "Remove date") { store.setDue(id, to: nil) }) }
             let url = store.obsidianURL(id)
             return [
                 first,
@@ -272,6 +288,7 @@
             case .done: Tick().stroke(style: style(2.6)).frame(width: 14, height: 14)
             case .external: ExternalIcon().stroke(style: style(2.2)).frame(width: 14, height: 14)
             case .trash: TrashIcon().stroke(style: style(1.8)).frame(width: 14, height: 14)
+            case .calendar: Image(systemName: "calendar").font(.system(size: 12)).frame(width: 14, height: 14)
             }
         }
     }

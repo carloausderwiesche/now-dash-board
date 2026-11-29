@@ -28,12 +28,19 @@ public struct CaptureResult: Equatable, Sendable {
     public var folder: String?
     public var confidence: Double
     public var followUp: String?
+    /// For tasks: the day the person meant, as the classifier gave it. **Not checked yet**: it may be any text.
+    /// The pipeline runs it through `DueDate.suggested` (a real date, today or later, within two years) before using it.
+    public var due: String?
+    /// The words of the capture that gave the date (`next week on Wednesday`), copied into the task's notes.
+    public var dueText: String?
 
     /// Public so other classifiers (and test fakes) can make a result; `decode` is how the CLI's answer becomes one.
     public init(
         kind: CaptureKind, title: String, body: String? = nil, area: String, status: CaptureStatus? = nil, folder: String? = nil,
-        confidence: Double, followUp: String? = nil
+        confidence: Double, followUp: String? = nil, due: String? = nil, dueText: String? = nil
     ) {
+        self.due = due
+        self.dueText = dueText
         self.kind = kind
         self.title = title
         self.body = body
@@ -90,6 +97,8 @@ public struct CaptureResult: Equatable, Sendable {
             var folder: String?
             var confidence: Double?
             var follow_up: String?
+            var due: String?
+            var due_text: String?
         }
         let raw: Raw
         do {
@@ -122,7 +131,8 @@ public struct CaptureResult: Equatable, Sendable {
 
         return CaptureResult(
             kind: kind, title: title, body: raw.body?.trimmedOrNil, area: area, status: status,
-            folder: raw.folder?.trimmedOrNil, confidence: confidence, followUp: raw.follow_up?.trimmedOrNil)
+            folder: raw.folder?.trimmedOrNil, confidence: confidence, followUp: raw.follow_up?.trimmedOrNil, due: raw.due?.trimmedOrNil,
+            dueText: raw.due_text?.asOneLine.trimmedOrNil)
     }
 
     /// Same, for JSON as text.

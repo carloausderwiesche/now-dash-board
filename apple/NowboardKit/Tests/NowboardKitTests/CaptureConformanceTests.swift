@@ -73,6 +73,9 @@ func classifierResult(name: String) throws {
     #expect(result.folder == expected["folder"] as? String, "\(name): folder")
     #expect(result.confidence == (expected["confidence"] as? NSNumber)?.doubleValue, "\(name): confidence")
     #expect(result.followUp == expected["follow_up"] as? String, "\(name): follow_up")
+    // Cases written before dates existed don't list `due` and `due_text`.
+    if expected.keys.contains("due") { #expect(result.due == expected["due"] as? String, "\(name): due") }
+    if expected.keys.contains("due_text") { #expect(result.dueText == expected["due_text"] as? String, "\(name): due_text") }
     #expect(result.needsQuestion == expected["needs_question"] as? Bool, "\(name): needs_question")
     #expect((result.needsQuestion ? result.question : nil) == expected["question"] as? String, "\(name): question")
 }

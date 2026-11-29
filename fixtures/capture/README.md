@@ -54,3 +54,7 @@ What reading the AI's answer to a question gives (`VaultAnswers.decode`, docs/ca
 ## `answered-entries.json`
 
 Raw capture files with an answer and what reading them gives: `file` (the text of the capture file) and `expected` (`outcome`, `text`, `answer`, `sources`, `answer_confidence` or `null`, and `notice` if there is one).
+
+## `due-phrases.json`
+
+Capture texts with the due date a careful reader gets for them, for a fixed `today` and time zone (a Sunday, so "next week" and bare weekdays are tested). `expected_due` is `null` when the text names no day. The pure tests check that every expected date is a date `DueDate.suggested` accepts on that day (and that the wrong, past ones are refused); the live check (`-classifyDemo` with `-classifyToday`) compares what the claude tool answers with them.

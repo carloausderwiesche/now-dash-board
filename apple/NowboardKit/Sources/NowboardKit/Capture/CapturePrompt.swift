@@ -29,16 +29,18 @@ public enum CapturePrompt {
         var parts: [String] = []
         parts.append("""
             You sort one short capture from a personal productivity app. Decide what it is and fill in the result object.
-            Today is \(dayText(today, timeZone: timeZone)).
+            Today is \(dayText(today, timeZone: timeZone)). The person's time zone is \(timeZone.identifier). Weeks start on Monday.
 
             kind:
             - task: something the person has to do.
             - note: information to keep (an idea, a fact, a link, something to read).
             - question: the person wants an answer now. Put the answer in body.
             - unclear: you can't tell. Put one short question in follow_up.
-            title: a short title (a task needs a verb; a note is a file name, so no slashes).
+            title: a short title (a task needs a verb; a note is a file name, so no slashes). When you set due, leave the date words out of the title.
             area: one of: \(categoryIds.joined(separator: ", ")).
             status (tasks only): today only if it should happen today, otherwise backlog.
+            due (tasks only): the day the task is meant for, as YYYY-MM-DD, but only when the text names or clearly implies a day or date, in any language (for example "tomorrow", "on Wednesday", "next week on Friday", "by 3 December", "am 3.12.", "übermorgen", "nächsten Montag"). Work it out from today's date. A bare weekday is the next such day after today, never today itself. "Next week" plus a weekday is that weekday in the Monday-to-Sunday week after this one. A day and month without a year is its next occurrence; in German and most of Europe 3.12. means 3 December. Leave due out for anything vague ("soon", "sometime", "bald") and when there is no date. Never a date in the past.
+            due_text (only with due): the exact words of the capture that gave the date, copied as written.
             folder (notes only): an existing folder from the vault map, without a leading slash. Leave it out if none fits.
             confidence: 0 to 1, how sure you are. Be honest: use a low number when the text could be a task or a note.
 
@@ -115,6 +117,8 @@ public enum CaptureSchema {
                 "folder": ["type": "string"],
                 "confidence": ["type": "number", "description": "0 to 1"],
                 "follow_up": ["type": "string"],
+                "due": ["type": "string", "description": "YYYY-MM-DD, tasks only"],
+                "due_text": ["type": "string"],
             ],
         ]
     }

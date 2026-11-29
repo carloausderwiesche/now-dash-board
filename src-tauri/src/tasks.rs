@@ -64,6 +64,11 @@ pub struct Task {
     /// Timestamp of completion (`done:` in the file).
     #[serde(default)]
     pub done_on: Option<String>,
+    /// The day the task is due, `YYYY-MM-DD` (spec 4.5): always a real date or `None`.
+    /// This app only *reads* it. It never changes it (see `save`): dates are set by
+    /// the SwiftUI app, and this app must not lose one it doesn't know how to show.
+    #[serde(default)]
+    pub due: Option<String>,
     #[serde(default)]
     pub project: Option<String>,
     #[serde(default)]
@@ -122,6 +127,22 @@ fn text_of(v: Option<&Value>) -> Option<String> {
     }
 }
 
+/// A due date as the spec defines it (4.5): exactly ten characters `YYYY-MM-DD` that name a
+/// real calendar date. Anything else (`soon`, `2026-12-03T10:00`, `2026-02-30`) is "no date".
+fn valid_due(text: Option<String>) -> Option<String> {
+    let t = text?;
+    // `chrono` is already used in this file for file times. `parse_from_str` with `%Y-%m-%d` also
+    // accepts short forms like `2026-1-5`, so the length is checked first, and `%Y` accepts
+    // more than four digits, hence the check on the shape of every character.
+    let bytes = t.as_bytes();
+    let shaped = bytes.len() == 10
+        && bytes.iter().enumerate().all(|(i, b)| if i == 4 || i == 7 { *b == b'-' } else { b.is_ascii_digit() });
+    if !shaped || t.starts_with("0000") {
+        return None;
+    }
+    chrono::NaiveDate::parse_from_str(&t, "%Y-%m-%d").ok().map(|_| t)
+}
+
 /// Splits the body into checklist items and the remaining free text.
 fn parse_body(body: &str) -> (Vec<ChecklistItem>, String) {
     let mut items = Vec::new();
@@ -159,6 +180,7 @@ pub fn parse(id: &str, text: &str) -> Task {
         order: get("order").and_then(|v| v.as_f64()).unwrap_or(f64::NAN),
         created: text_of(get("created")),
         done_on: text_of(get("done")),
+        due: valid_due(text_of(get("due"))),
         project: text_of(get("project")),
         from: text_of(get("from")),
         private: body.contains("#private"),
@@ -424,6 +446,9 @@ pub fn save(dir: &Path, mut task: Task) -> Result<Task, String> {
         set(&mut fm, "created", opt(&task.created));
     }
     set(&mut fm, "done", opt(&task.done_on));
+    // `due` is deliberately not touched here. This app doesn't edit dates, and the page that calls
+    // it doesn't send one back, so writing `task.due` would erase a date someone else set. The
+    // field is already in `fm` (read from disk above), so it simply stays where it is.
     if task.focus {
         set(&mut fm, "focus", Value::Bool(true));
     } else {
@@ -601,6 +626,7 @@ mod tests {
             order: -1024.0,
             created: Some("2026-11-22T09:40".into()),
             done_on: None,
+            due: None,
             project: None,
             from: None,
             private: false,

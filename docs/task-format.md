@@ -63,6 +63,7 @@ Free text notes below the checklist are allowed.
 | `done` | When it was finished, `YYYY-MM-DDTHH:MM`, local time. Read as text. Empty unless `status: done`. | Missing (see 4.3 for done tasks). |
 | `project` | Optional link, for example `'[[Wiki/Projects/uKonn-X]]'`. Read as text. | Missing. |
 | `from` | Only on suggested tasks: where the suggestion came from, for example `'[[Notes/2026-11-22]]'`. Read as text. | Missing. |
+| `due` | The day the task is due: a calendar date `YYYY-MM-DD`, no time (4.5). | Missing. A value that isn't a real date reads as missing (and is left alone, see 5.1). |
 | `focus` | `true` on the one card you're working on. Only the YAML boolean `true` counts. | Off. So is `"true"` in quotes, `yes` or `1`. |
 | `title` | The full title, only when the file name can't hold it (see 4.1). | The title is the file name. |
 | anything else | Not ours. | Kept as it is (see 5.1). |
@@ -125,6 +126,17 @@ This makes a task finished by hand in Obsidian sort as the latest one, and count
 
 The reference implementation is `planMove` in `src/board.ts`.
 
+**Suggested** may be shown with dated tasks first, soonest first (ties by `order`, then title), and undated tasks after them in the usual order. That is a display rule of the SwiftUI app, not part of the format; a reader that doesn't know it uses `order`.
+
+### 4.5 The due date
+
+`due` is a day, not a moment: exactly ten characters `YYYY-MM-DD` (year 0001 to 9999) that name a **real calendar date** (`2028-02-29` yes, `2026-02-29` no, `2026-13-01` no). Read as text first (2.2), then:
+
+- anything that isn't exactly that shape or isn't a real date (`soon`, `3.12.2026`, `2026-12-03T10:00`, `2026-12-3`, `2026-02-30`) → **missing**;
+- otherwise the date as it is.
+
+It has no time and no time zone: it is the day on the wall calendar of the person, wherever they are. A task is **overdue** when its `due` is before today's date on the device that shows it and it isn't `done`. That is worked out by the reader and never written.
+
 ## 5. Writing
 
 ### 5.1 Saving an existing task
@@ -138,6 +150,7 @@ The reference implementation is `planMove` in `src/board.ts`.
    - `created`: only if known.
    - `done`: always, empty (`done:`) unless finished.
    - `focus: true` only while focused; otherwise the field is removed.
+   - `due`: only by a writer that edits dates (the SwiftUI app): with a date, `due` is set to it; without one, a `due` that reads as a date (4.5) is removed, and a `due` that doesn't read as a date is left exactly as it is. A writer that doesn't edit dates (the Tauri app) **must not** touch `due` at all. Either way an existing `due` keeps its place; a new one is added at the end.
    - `title`: see 5.3.
 4. **Keep every other field** (`project`, `from`, `agent_note`, anything) with the same key, value and position.
 5. **Keep the body byte-for-byte**, unless the checklist or notes actually changed: parse the old body (3.1), compare items and trimmed notes with the new ones, and only if they differ write a new body (5.4).
@@ -169,7 +182,7 @@ No items and no notes → an empty body.
 ### 5.5 New tasks
 
 - The file name is `stem_for(title)` + `.md`. If that name is taken (or would be ignored), try `stem (2).md`, `stem (3).md` and so on.
-- Fields, in this order: `status`, `area`, `order`, `created` (written as bare `created:` if unknown), `done`, `focus` (only if true), `project` (bare `project:` if none), then `title` if needed (5.3).
+- Fields, in this order: `status`, `area`, `order`, `created` (written as bare `created:` if unknown), `done`, `due` (only if the task has one), `focus` (only if true), `project` (bare `project:` if none), then `title` if needed (5.3).
 - A file written by hand or by a Shortcut may leave out any field. The minimum useful file is `status`, `area` and `created`; with no `order` it goes on top (4.2).
 
 ### 5.6 Atomic writes

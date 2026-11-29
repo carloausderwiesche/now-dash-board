@@ -38,6 +38,7 @@ fn to_json(t: &Task) -> Json {
         "order": t.order.is_finite().then_some(t.order),
         "created": t.created,
         "done": t.done_on,
+        "due": t.due,
         "project": t.project,
         "from": t.from,
         "private": t.private,
@@ -99,6 +100,11 @@ fn run_case(name: &str) {
     let spec: Json =
         serde_json::from_str(&fs::read_to_string(base.join(format!("{name}.expected.json"))).unwrap()).unwrap();
     let file = spec["file"].as_str().expect("`file` is required");
+    // `due_editing` cases change the date, which this app never does (spec 5.1): they are for
+    // the SwiftUI app's runner only.
+    if spec["due_editing"] == true {
+        return;
+    }
     let input = fs::read_to_string(base.join(format!("{name}.input.md"))).ok();
     let modified = spec["modified"].as_str().map(str::to_string);
 
@@ -112,7 +118,12 @@ fn run_case(name: &str) {
     });
     if let Some(expected) = spec.get("task") {
         let t = loaded.as_ref().expect("a `task` case needs an input file");
-        assert_eq!(normalise(to_json(t)), normalise(expected.clone()), "{name}: parsed task");
+        // Cases written before dates existed don't list `due`; they are compared without it.
+        let mut actual = to_json(t);
+        if expected.get("due").is_none() {
+            actual.as_object_mut().unwrap().remove("due");
+        }
+        assert_eq!(normalise(actual), normalise(expected.clone()), "{name}: parsed task");
     }
 
     // Writing: only for cases with `save`, `new` or `rename`.
@@ -146,6 +157,7 @@ fn run_case(name: &str) {
             order: 0.0,
             created: None,
             done_on: None,
+            due: None,
             project: None,
             from: None,
             private: false,

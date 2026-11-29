@@ -151,11 +151,16 @@ struct CardView: View {
                           struck: finishing != .idle,
                           tips: mode == .normal && store.drag.id == nil && finishing == .idle,
                           inverted: style == .today && task.focus, debugHover: debugHover)
-                if style == .today && !task.items.isEmpty && density != .minimal {
-                    Text("\(task.items.filter(\.done).count) / \(task.items.count)")
-                        .font(.system(size: 11, design: .monospaced))
-                        .monospacedDigit()
-                        .opacity(0.7)
+                if (style == .today && !task.items.isEmpty && density != .minimal) || task.due != nil {
+                    HStack(spacing: 8) {
+                        if let due = task.due { DueChip(due: due, inverted: style == .today && task.focus) }
+                        if style == .today && !task.items.isEmpty && density != .minimal {
+                            Text("\(task.items.filter(\.done).count) / \(task.items.count)")
+                                .font(.system(size: 11, design: .monospaced))
+                                .monospacedDigit()
+                                .opacity(0.7)
+                        }
+                    }
                 }
             }
             .contentShape(Rectangle())

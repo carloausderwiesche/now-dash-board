@@ -329,9 +329,13 @@ public final class CapturePipeline: Sendable {
     /// format doesn't write `from` for new tasks. The capture's own file records
     /// which task it made, `task:`.)
     private func fileTask(_ result: CaptureResult, from entry: InboxEntry) throws -> InboxUpdate {
+        // The date the classifier read out of the text counts only if it is a real one, today or later, within two years.
+        let today = DueDate.today(now: now(), timeZone: timeZone)
+        let due = DueDate.suggested(result.due, today: today)
         let task = BoardTask(
             title: result.title, status: .suggested, area: result.area,
-            created: TaskFormat.timestamp(now(), timeZone: timeZone), notes: result.body ?? "")
+            created: TaskFormat.timestamp(now(), timeZone: timeZone), due: due,
+            notes: Self.taskNotes(body: result.body, dueText: result.dueText, hasDue: due != nil, typed: entry.text))
         let saved = try TaskFolder(url: config.tasksURL).save(task)
         // A fingerprint of the file as written: Undo only deletes it if it's still exactly this.
         var fields: [InboxUpdate.Field] = [.init("task", saved.id)]
@@ -339,6 +343,23 @@ public final class CapturePipeline: Sendable {
             fields.append(.init("task_sha", Self.digest(text)))
         }
         return InboxUpdate(.taskSuggested, fields)
+    }
+
+    /// The task's notes: the classifier's body, then the words that gave the date, so the date is never the only trace
+    /// of what the person wrote ("Due: “next week on Wednesday”"). If the date couldn't be used (it was in the past, or
+    /// not a real date) the words are kept anyway as "Date mentioned: …".
+    static func taskNotes(body: String?, dueText: String?, hasDue: Bool, typed: String) -> String {
+        var parts: [String] = []
+        if let body = body?.trimmedOrNil { parts.append(body) }
+        // The words come from the model: one line, cut, and nothing else around them.
+        let words = String((dueText?.asOneLine.trimmedOrNil ?? "").prefix(120))
+        if !words.isEmpty {
+            parts.append("\(hasDue ? "Due" : "Date mentioned"): “\(words)”")
+        } else if hasDue {
+            // The classifier gave a date but not its words: keep the whole capture instead.
+            parts.append("Due: “\(String(typed.asOneLine.prefix(200)))”")
+        }
+        return parts.joined(separator: "\n\n")
     }
 
     // MARK: Notes
