@@ -714,6 +714,33 @@ mod tests {
         assert_eq!(t.id, "taken (2).md");
     }
 
+    /// The page that calls this app doesn't know about dates, so it sends tasks back without one.
+    /// Saving, renaming and completing must still keep a `due` that someone else wrote.
+    #[test]
+    fn saving_without_a_due_date_keeps_the_one_in_the_file() {
+        let dir = temp_dir("due-kept");
+        let original = "---\nstatus: backlog\narea: work\norder: 1\ndue: 2026-12-03\n---\n";
+        fs::write(dir.join("Pay rent.md"), original).unwrap();
+        let mut t = load_one(&dir, "Pay rent.md").unwrap();
+        assert_eq!(t.due.as_deref(), Some("2026-12-03"));
+        t.due = None; // what the page sends back
+        t.status = Status::Today;
+        save(&dir, t.clone()).unwrap();
+        let text = fs::read_to_string(dir.join("Pay rent.md")).unwrap();
+        assert!(text.contains("due: 2026-12-03"), "{text}");
+        let renamed = rename(&dir, "Pay rent.md", "Pay the rent", 1.0).unwrap();
+        assert_eq!(renamed.due.as_deref(), Some("2026-12-03"));
+        let done = complete(&dir, "Pay the rent.md", "2026-11-29T10:00").unwrap();
+        assert_eq!(done.due.as_deref(), Some("2026-12-03"));
+        // A `due` that isn't a date reads as none and is still kept.
+        fs::write(dir.join("Odd.md"), "---\nstatus: backlog\narea: work\norder: 2\ndue: week 49\n---\n").unwrap();
+        let mut odd = load_one(&dir, "Odd.md").unwrap();
+        assert_eq!(odd.due, None);
+        odd.status = Status::Today;
+        save(&dir, odd).unwrap();
+        assert!(fs::read_to_string(dir.join("Odd.md")).unwrap().contains("due: week 49"));
+    }
+
     #[test]
     fn files_without_order_go_on_top_and_ignored_files_are_skipped() {
         let dir = temp_dir("load");

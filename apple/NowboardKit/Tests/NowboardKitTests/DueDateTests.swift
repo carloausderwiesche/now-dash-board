@@ -161,15 +161,13 @@ private func task(_ title: String, due: String? = nil, order: Double) -> BoardTa
     defer { try? FileManager.default.removeItem(at: dir) }
     let folder = TaskFolder(url: dir)
 
-    var saved = try folder.save(BoardTask(title: "Call the dentist", status: .suggested, order: 0, due: "2026-12-02"))
+    let saved = try folder.save(BoardTask(title: "Call the dentist", status: .suggested, order: 0, due: "2026-12-02"))
     #expect(saved.due == "2026-12-02")
     #expect(try folder.load(saved.id).due == "2026-12-02")
     #expect(try String(contentsOf: dir.appendingPathComponent(saved.id), encoding: .utf8).contains("\ndue: 2026-12-02\n"))
 
-    saved.due = "2026-12-09"
-    #expect(try folder.save(saved).due == "2026-12-09")
-    saved.due = nil
-    let cleared = try folder.save(saved)
+    #expect(try folder.setDue(saved.id, to: "2026-12-09").due == "2026-12-09")
+    let cleared = try folder.setDue(saved.id, to: nil)
     #expect(cleared.due == nil)
     #expect(!(try String(contentsOf: dir.appendingPathComponent(saved.id), encoding: .utf8).contains("due")))
 }
@@ -187,8 +185,29 @@ private func task(_ title: String, due: String? = nil, order: Double) -> BoardTa
     plan.status = .today
     _ = try folder.save(plan)
     #expect(try String(contentsOf: dir.appendingPathComponent("Plan.md"), encoding: .utf8).contains("due: week 49"))
-    // A text that isn't a date can't be written as one.
-    plan.due = "tomorrow"
-    _ = try folder.save(plan)
+    // A text that isn't a date can't be set, and removing "no date" leaves someone's text alone.
+    #expect(throws: TaskFileError.self) { try folder.setDue("Plan.md", to: "tomorrow") }
+    _ = try folder.setDue("Plan.md", to: nil)
     #expect(try String(contentsOf: dir.appendingPathComponent("Plan.md"), encoding: .utf8).contains("due: week 49"))
+    // A real date replaces it.
+    #expect(try folder.setDue("Plan.md", to: "2026-12-05").due == "2026-12-05")
+}
+
+@Test func aSaveFromMemoryNeverErasesOrOverwritesADateSomeoneElseWrote() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("nowboard-due-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let folder = TaskFolder(url: dir)
+    try "---\nstatus: backlog\narea: work\norder: 1\ncreated: 2026-11-21T08:00\ndone:\n---\n".write(to: dir.appendingPathComponent("Plan.md"), atomically: true, encoding: .utf8)
+    let loaded = try folder.load("Plan.md")  // no date yet
+    // Meanwhile Obsidian adds one.
+    try "---\nstatus: backlog\narea: work\norder: 1\ncreated: 2026-11-21T08:00\ndone:\ndue: 2026-12-03\n---\n".write(to: dir.appendingPathComponent("Plan.md"), atomically: true, encoding: .utf8)
+    var stale = loaded
+    stale.focus = true
+    let saved = try folder.save(stale)  // the stale copy has no date; saving must not remove the new one
+    #expect(saved.due == "2026-12-03")
+    // And a stale copy with another date can't overwrite it either.
+    var other = loaded
+    other.due = "2026-12-20"
+    #expect(try folder.save(other).due == "2026-12-03")
 }

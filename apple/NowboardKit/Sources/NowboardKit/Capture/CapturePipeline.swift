@@ -256,8 +256,9 @@ public final class CapturePipeline: Sendable {
         if answer == nil, current.outcome != nil { return (nil, false) }
         if answer != nil, current.outcome != .waitingForAnswer { return (nil, false) }
 
+        // "Today" for dates is the day the capture was typed, not the day it is sorted (it may have waited offline).
         let input = CaptureInput(
-            text: current.text, today: now(), timeZone: timeZone, categoryIds: categoryIds(),
+            text: current.text, today: captureTime(of: current), timeZone: timeZone, categoryIds: categoryIds(),
             vaultMap: VaultMap.render(folders: VaultMap.scan(vault: config.vault)), vaultGuide: vaultGuide(),
             question: answer == nil ? nil : current.followUp, answer: answer)
 
@@ -304,6 +305,16 @@ public final class CapturePipeline: Sendable {
 
     // MARK: Questions
 
+    /// When the capture was typed (its `captured` stamp, minute by minute, in the device's time zone); now if the file has none.
+    private func captureTime(of entry: InboxEntry) -> Date {
+        guard let stamp = entry.captured else { return now() }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return formatter.date(from: stamp) ?? now()
+    }
+
     /// Asks the answerer and says what to record: `answered` with the answer, its notes and how sure it was, or,
     /// if that failed, `question-open` with a notice saying why. Never throws: a failed answer never loses the
     /// capture, which is already saved.
@@ -330,7 +341,7 @@ public final class CapturePipeline: Sendable {
     /// which task it made, `task:`.)
     private func fileTask(_ result: CaptureResult, from entry: InboxEntry) throws -> InboxUpdate {
         // The date the classifier read out of the text counts only if it is a real one, today or later, within two years.
-        let today = DueDate.today(now: now(), timeZone: timeZone)
+        let today = DueDate.today(now: captureTime(of: entry), timeZone: timeZone)
         let due = DueDate.suggested(result.due, today: today)
         let task = BoardTask(
             title: result.title, status: .suggested, area: result.area,
@@ -352,12 +363,13 @@ public final class CapturePipeline: Sendable {
         var parts: [String] = []
         if let body = body?.trimmedOrNil { parts.append(body) }
         // The words come from the model: one line, cut, and nothing else around them.
-        let words = String((dueText?.asOneLine.trimmedOrNil ?? "").prefix(120))
+        // No `#`: a hashtag in the words could turn on the task's `#private` lock (task format 3.1).
+        let words = String((dueText?.asOneLine.replacingOccurrences(of: "#", with: "").trimmedOrNil ?? "").prefix(120))
         if !words.isEmpty {
             parts.append("\(hasDue ? "Due" : "Date mentioned"): “\(words)”")
         } else if hasDue {
             // The classifier gave a date but not its words: keep the whole capture instead.
-            parts.append("Due: “\(String(typed.asOneLine.prefix(200)))”")
+            parts.append("Due: “\(String(typed.asOneLine.replacingOccurrences(of: "#", with: "").prefix(200)))”")
         }
         return parts.joined(separator: "\n\n")
     }

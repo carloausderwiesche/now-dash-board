@@ -97,8 +97,25 @@ public struct CaptureResult: Equatable, Sendable {
             var folder: String?
             var confidence: Double?
             var follow_up: String?
+            // Lenient: a `due` or `due_text` of the wrong type (a number) means "no date", not a refused capture.
             var due: String?
             var due_text: String?
+
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: Keys.self)
+                kind = try c.decodeIfPresent(String.self, forKey: .kind)
+                title = try c.decodeIfPresent(String.self, forKey: .title)
+                body = try c.decodeIfPresent(String.self, forKey: .body)
+                area = try c.decodeIfPresent(String.self, forKey: .area)
+                status = try c.decodeIfPresent(String.self, forKey: .status)
+                folder = try c.decodeIfPresent(String.self, forKey: .folder)
+                confidence = try c.decodeIfPresent(Double.self, forKey: .confidence)
+                follow_up = try c.decodeIfPresent(String.self, forKey: .follow_up)
+                due = try? c.decodeIfPresent(String.self, forKey: .due)
+                due_text = try? c.decodeIfPresent(String.self, forKey: .due_text)
+            }
+
+            enum Keys: String, CodingKey { case kind, title, body, area, status, folder, confidence, follow_up, due, due_text }
         }
         let raw: Raw
         do {

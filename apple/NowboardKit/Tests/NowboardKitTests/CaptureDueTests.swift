@@ -59,7 +59,9 @@ private func savedTask(_ vault: URL, _ report: CaptureReport) throws -> BoardTas
     #expect(result.due == "2026-12-02" && result.dueText == "nächste Woche am Mittwoch")
     let none = try CaptureResult.decode(#"{"kind":"task","title":"Pay rent","confidence":0.9,"due":null,"due_text":"  "}"#, categoryIds: ["work"])
     #expect(none.due == nil && none.dueText == nil)
-    #expect(throws: CaptureError.self) { try CaptureResult.decode(#"{"kind":"task","title":"x","confidence":0.9,"due":20261202}"#, categoryIds: []) }
+    // A wrong type means "no date", not a refused capture.
+    let wrong = try CaptureResult.decode(#"{"kind":"task","title":"x","confidence":0.9,"due":20261202,"due_text":["a"]}"#, categoryIds: [])
+    #expect(wrong.due == nil && wrong.dueText == nil && wrong.title == "x")
 }
 
 // MARK: - The phrases (the table in fixtures/capture/due-phrases.json)
@@ -159,4 +161,30 @@ private func phrases() throws -> Phrases {
     #expect(report.entry.outcome == .noteFiled)
     let note = try String(contentsOf: VaultConfig(vault: vault).vault.appendingPathComponent(try #require(report.entry.notePath)), encoding: .utf8)
     #expect(!note.contains("due") && !note.contains("2026-12-02"))
+}
+
+
+@Test func todayForADateIsTheDayTheCaptureWasTypedNotTheDayItIsSorted() async throws {
+    let vault = try temp(); defer { try? FileManager.default.removeItem(at: vault) }
+    let config = VaultConfig(vault: vault)
+    // Typed on Friday 2026-11-27, sorted on Sunday (it waited, offline).
+    let friday = ISO8601DateFormatter().date(from: "2026-11-27T09:00:00Z")!
+    _ = try config.inbox.writeRaw("morgen Zahnarzt anrufen", at: friday, timeZone: berlin)
+    let classifier = FakeClassifier { _ in
+        CaptureResult(kind: .task, title: "Zahnarzt anrufen", area: "work", confidence: 0.9, due: "2026-11-28", dueText: "morgen")
+    }
+    let pipeline = CapturePipeline(config: config, classifier: classifier, categoryIds: { ["work"] }, now: { sunday }, timeZone: berlin)
+    let reports = await pipeline.retryUnclassified()
+    let task = try savedTask(vault, try #require(reports.first))
+    // "Tomorrow" from Friday is Saturday the 28th: still valid, though on Sunday it would be in the past.
+    #expect(task.due == "2026-11-28")
+    // The classifier was told Friday.
+    let told = try #require(classifier.inputs.first)
+    #expect(DueDate.today(now: told.today, timeZone: berlin) == "2026-11-27")
+}
+
+@Test func aHashtagInTheDateWordsCantSwitchOnTheLock() {
+    let notes = CapturePipeline.taskNotes(body: nil, dueText: "#private am Mittwoch", hasDue: true, typed: "x")
+    #expect(!notes.contains("#"))
+    #expect(CapturePipeline.taskNotes(body: nil, dueText: nil, hasDue: true, typed: "#private Mittwoch").contains("#") == false)
 }

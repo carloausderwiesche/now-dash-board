@@ -162,9 +162,24 @@ func fixtureCase(_ name: String) throws {
             let order = t.order
             result = Result { () throws(TaskFileError) in try folder.rename(file, to: title, order: order) }
         } else {
-            apply(spec["save"] as? [String: Any] ?? [:], to: &t)
+            let changes = spec["save"] as? [String: Any] ?? [:]
+            apply(changes, to: &t)
             let task = t
-            result = Result { () throws(TaskFileError) in try folder.save(task) }
+            if changes.keys.contains("due") {
+                // Changing the date is its own step (spec 5.1); other changes in the case are saved first.
+                var others = changes
+                others["due"] = nil
+                var base = try #require(loaded)
+                if base.order == nil { base.order = 0 }
+                apply(others, to: &base)
+                let due = task.due
+                result = Result { () throws(TaskFileError) in
+                    if !others.isEmpty { _ = try folder.save(base) }
+                    return try folder.setDue(file, to: due)
+                }
+            } else {
+                result = Result { () throws(TaskFileError) in try folder.save(task) }
+            }
         }
     }
 

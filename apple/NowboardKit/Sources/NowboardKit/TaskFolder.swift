@@ -123,12 +123,11 @@ public struct TaskFolder: Sendable {
             fm.set("created", task.created.map(stringNode) ?? nullNode())
         }
         fm.set("done", task.done.map(stringNode) ?? nullNode())
-        // The due date (spec 5.1): set when there is one; removed only if the file's own `due` is a date (one that
-        // isn't a date is someone's text and stays). Written only when it changes, so the file's own spelling stays.
-        if let due = task.due, DueDate.valid(due) != nil {
-            if DueDate.valid(fieldText(fm["due"])) != due { fm.set("due", stringNode(due)) }
-        } else if DueDate.valid(fieldText(fm["due"])) != nil {
-            fm.remove("due")
+        // The due date (spec 5.1 and 5.5): a NEW task is written with its date; an existing file's `due` is **not**
+        // touched by a save. A save writes the whole task from memory, and memory can be older than the file (Obsidian,
+        // an agent or a sync may have changed the date meanwhile); only `setDue`, which re-reads the file, changes it.
+        if isNew, let due = task.due, DueDate.valid(due) != nil {
+            fm.set("due", stringNode(due))
         }
         if task.focus {
             fm.set("focus", .scalar(.init("true", .implicit, .plain)))
@@ -151,6 +150,42 @@ public struct TaskFolder: Sendable {
         let text = "---\n" + (try render(fm)) + "---\n" + body
         try writeAtomically(text, to: file)
         return reparse(id: task.id, text: text, order: task.order)
+    }
+
+    /// Sets or removes a task's due date (spec 5.1): the file is read again right now, only `due` changes (an existing
+    /// field keeps its place, a new one goes at the end) and the rest stays exactly as it is. With no date, a `due`
+    /// that reads as a date is removed and one that doesn't (someone's text) is left alone. A text that isn't a date
+    /// can't be set. Returns the task as written.
+    @discardableResult
+    public func setDue(_ id: String, to due: String?) throws(TaskFileError) -> BoardTask {
+        if let due, DueDate.valid(due) == nil { throw .io("“\(due)” isn't a date (YYYY-MM-DD).") }
+        let file = try path(of: id)
+        let text: String
+        do {
+            text = try String(contentsOf: file, encoding: .utf8)
+        } catch {
+            throw .notFound(id)
+        }
+        let (yaml, body) = splitFrontmatter(text)
+        var fm: Frontmatter
+        do {
+            fm = try Frontmatter.parse(yaml ?? "")
+        } catch {
+            throw .invalidFrontmatter(id)
+        }
+        let current = DueDate.valid(fieldText(fm["due"]))
+        var newText = text
+        if let due {
+            if current != due {
+                fm.set("due", stringNode(due))
+                newText = "---\n" + (try render(fm)) + "---\n" + body
+            }
+        } else if current != nil {
+            fm.remove("due")
+            newText = "---\n" + (try render(fm)) + "---\n" + body
+        }
+        if newText != text { try writeAtomically(newText, to: file) }
+        return TaskFormat.parse(id: id, text: newText)
     }
 
     /// Renames the task's file to fit a new title (spec 5.7).

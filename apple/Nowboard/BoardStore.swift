@@ -431,7 +431,8 @@ final class BoardStore {
         let new = due.flatMap { DueDate.valid($0) }
         guard due == nil || new != nil, t.due != new else { return }
         t.due = new
-        save([t])
+        // Its own disk step (it re-reads the file), not a save of the whole task: see `TaskFolder.setDue`.
+        change({ all in all = all.map { $0.id == id ? t : $0 } }) { folder in try folder.setDue(id, to: new) }
     }
 
     /// The next category (tapping a card's dot).

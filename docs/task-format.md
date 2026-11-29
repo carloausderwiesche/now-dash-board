@@ -150,13 +150,21 @@ It has no time and no time zone: it is the day on the wall calendar of the perso
    - `created`: only if known.
    - `done`: always, empty (`done:`) unless finished.
    - `focus: true` only while focused; otherwise the field is removed.
-   - `due`: only by a writer that edits dates (the SwiftUI app): with a date, `due` is set to it; without one, a `due` that reads as a date (4.5) is removed, and a `due` that doesn't read as a date is left exactly as it is. A writer that doesn't edit dates (the Tauri app) **must not** touch `due` at all. Either way an existing `due` keeps its place; a new one is added at the end.
+   - `due`: **not touched.** A save writes the whole task from memory, which can be older than the file (another program may have changed the date meanwhile), so a save never sets, changes or removes `due`. This holds for every writer. Changing the date is a separate step: 5.1a.
    - `title`: see 5.3.
 4. **Keep every other field** (`project`, `from`, `agent_note`, anything) with the same key, value and position.
 5. **Keep the body byte-for-byte**, unless the checklist or notes actually changed: parse the old body (3.1), compare items and trimmed notes with the new ones, and only if they differ write a new body (5.4).
 6. Write the file as `---\n` + YAML + `---\n` + body, using an **atomic write** (5.6).
 
 What "keep" means for the YAML: the same keys, in the same order, with the same values. How values are quoted may change (`"[[X]]"` can come back as `'[[X]]'`), and YAML comments inside the frontmatter aren't kept. A BOM and `\r\n` line breaks in the frontmatter are not kept either; the body keeps whatever it had.
+
+### 5.1a Changing the due date
+
+A writer that edits dates (the SwiftUI app; the Tauri app doesn't) does it as its own step, on its own, not as part of a save: **re-read the file** (refuse if its frontmatter isn't valid YAML, like 5.1), then
+- with a date (a real date, 4.5; anything else is refused): set `due` to it, unless it already reads as that date (then nothing is written). An existing field keeps its place; a new one is added at the end;
+- with no date: remove `due` if it reads as a date; leave it exactly as it is if it doesn't (it is someone's text);
+
+and write atomically (5.6). Nothing else in the file changes.
 
 ### 5.2 Writing the YAML
 

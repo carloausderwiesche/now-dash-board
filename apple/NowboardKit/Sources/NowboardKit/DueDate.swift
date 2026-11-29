@@ -96,7 +96,7 @@ public enum DueDate {
     }
 
     /// Today's date on the wall calendar of `timeZone` (the device's, normally).
-    public static func today(now: Date = Date(), timeZone: TimeZone = .current) -> String {
+    public static func today(now: Date = Date(), timeZone: TimeZone = .autoupdatingCurrent) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         let c = calendar.dateComponents([.year, .month, .day], from: now)

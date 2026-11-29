@@ -87,7 +87,7 @@ struct DueChip: View {
                 DatePicker("Due date", selection: $chosen, displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .labelsHidden()
-                    .frame(width: 210)
+                    .frame(width: 200)
                 HStack(spacing: 8) {
                     quick("Today", offset: 0, theme: theme)
                     quick("Tomorrow", offset: 1, theme: theme)
@@ -102,11 +102,14 @@ struct DueChip: View {
             }
             .onAppear {
                 if let due = current, let date = DueDatePicker.date(from: due) { chosen = date }
-                ready = true
+                // One moment later: setting `chosen` above must not count as the person picking a day.
+                Task { @MainActor in ready = true }
             }
             .onChange(of: chosen) { _, new in
                 guard ready else { return }
-                apply(DueDate.today(now: new, timeZone: .current))
+                let day = DueDate.today(now: new, timeZone: .autoupdatingCurrent)
+                // Picking the day it already is changes nothing.
+                if day != store.task(taskID)?.due { apply(day) }
             }
         }
 

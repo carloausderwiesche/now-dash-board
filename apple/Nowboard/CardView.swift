@@ -147,11 +147,15 @@ struct CardView: View {
             store.openID = task.id
         } label: {
             VStack(alignment: .leading, spacing: density == .roomy ? 6 : 4) {
-                TitleText(task: task, size: m.titleSize, weight: m.titleWeight, lines: m.lines, theme: theme,
-                          struck: finishing != .idle,
-                          tips: mode == .normal && store.drag.id == nil && finishing == .idle,
-                          inverted: style == .today && task.focus, debugHover: debugHover)
-                if (style == .today && !task.items.isEmpty && density != .minimal) || task.due != nil {
+                // Minimal cards are one row: the date sits beside the title, not under it.
+                HStack(spacing: 8) {
+                    TitleText(task: task, size: m.titleSize, weight: m.titleWeight, lines: m.lines, theme: theme,
+                              struck: finishing != .idle,
+                              tips: mode == .normal && store.drag.id == nil && finishing == .idle,
+                              inverted: style == .today && task.focus, debugHover: debugHover)
+                    if density == .minimal, let due = task.due { DueChip(due: due, inverted: style == .today && task.focus) }
+                }
+                if (style == .today && !task.items.isEmpty && density != .minimal) || (task.due != nil && density != .minimal) {
                     HStack(spacing: 8) {
                         if let due = task.due { DueChip(due: due, inverted: style == .today && task.focus) }
                         if style == .today && !task.items.isEmpty && density != .minimal {
