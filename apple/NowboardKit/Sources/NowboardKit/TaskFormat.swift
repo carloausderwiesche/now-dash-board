@@ -39,6 +39,8 @@ public enum TaskFormat {
             order: order,
             created: fieldText(fm["created"]),
             done: fieldText(fm["done"]),
+            // A `due` that isn't a real date reads as missing (spec 4.5).
+            due: DueDate.valid(fieldText(fm["due"])),
             project: fieldText(fm["project"]),
             from: fieldText(fm["from"]),
             isPrivate: body.contains("#private"),

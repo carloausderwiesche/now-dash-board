@@ -425,6 +425,16 @@ final class BoardStore {
         save([task])
     }
 
+    /// Sets or removes a task's due date (`YYYY-MM-DD`, or nil). Anything that isn't a real date is ignored.
+    func setDue(_ id: String, to due: String?) {
+        guard var t = task(id) else { return }
+        let new = due.flatMap { DueDate.valid($0) }
+        guard due == nil || new != nil, t.due != new else { return }
+        t.due = new
+        // Its own disk step (it re-reads the file), not a save of the whole task: see `TaskFolder.setDue`.
+        change({ all in all = all.map { $0.id == id ? t : $0 } }) { folder in try folder.setDue(id, to: new) }
+    }
+
     /// The next category (tapping a card's dot).
     func cycleCategory(_ id: String) {
         guard var t = task(id) else { return }

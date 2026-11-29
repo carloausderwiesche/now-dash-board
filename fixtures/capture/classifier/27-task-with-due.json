@@ -1,0 +1,29 @@
+{
+  "description": "A task may carry a due date and the words that gave it; both are read as given (checked later, before use).",
+  "categories": [
+    "personal",
+    "work"
+  ],
+  "input": {
+    "kind": "task",
+    "title": "Pay rent",
+    "area": "work",
+    "confidence": 0.9,
+    "due": "2026-12-02",
+    "due_text": "nächste Woche am Mittwoch"
+  },
+  "expected": {
+    "kind": "task",
+    "title": "Pay rent",
+    "body": null,
+    "area": "work",
+    "status": null,
+    "folder": null,
+    "confidence": 0.9,
+    "follow_up": null,
+    "needs_question": false,
+    "question": null,
+    "due": "2026-12-02",
+    "due_text": "nächste Woche am Mittwoch"
+  }
+}

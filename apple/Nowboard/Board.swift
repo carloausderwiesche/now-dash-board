@@ -150,28 +150,33 @@ enum Demo {
     static func tasks(now: Date = .now) -> [BoardTask] {
         let stamp = TaskFormat.timestamp(now)
         let earlier = TaskFormat.timestamp(now.addingTimeInterval(-2 * 3600))
+        // Dates are relative to today, so the demo always shows each kind of chip.
+        let today = DueDate.today(now: now)
+        func in_(_ days: Int) -> String? { DueDate.adding(days: days, to: today) }
         func t(_ title: String, _ area: String, _ status: TaskStatus, _ order: Double, focus: Bool = false,
-               done: String? = nil, isPrivate: Bool = false, items: [ChecklistItem] = [], notes: String = "") -> BoardTask {
+               done: String? = nil, due: String? = nil, isPrivate: Bool = false, items: [ChecklistItem] = [], notes: String = "") -> BoardTask {
             BoardTask(id: TaskFormat.stem(for: title) + ".md", title: title, status: status, area: area, focus: focus, order: order,
-                      created: stamp, done: status == .done ? (done ?? stamp) : nil, isPrivate: isPrivate, items: items, notes: notes)
+                      created: stamp, done: status == .done ? (done ?? stamp) : nil, due: due, isPrivate: isPrivate, items: items, notes: notes)
         }
         return [
             t("Review PR for alert thresholds", "work", .today, 1024, focus: true,
               items: [.init(text: "Read the diff", done: true), .init(text: "Run it locally", done: false), .init(text: "Leave comments", done: false)],
               notes: "Check the **hysteresis values** against the old dashboard before approving.\n\n- Thresholds come from `alerts.yaml`\n- Compare with [[Dashboard v1]] #review"),
-            t("Homepage copy review", "freelance", .today, 2048),
+            t("Homepage copy review", "freelance", .today, 2048, due: in_(-2)),
             t("Piano practice", "personal", .today, 3072, isPrivate: true),
-            t("Prep notes for 1-on-1", "work", .today, 4096),
-            t("Send November invoice", "freelance", .today, 5120),
+            t("Prep notes for 1-on-1", "work", .today, 4096, due: in_(1)),
+            t("Send November invoice", "freelance", .today, 5120, due: in_(0)),
             t("Write ADR on the message broker", "work", .backlog, 1024),
             t("Fix the bike brakes", "personal", .backlog, 2048),
             t("Draft portfolio essay", "freelance", .backlog, 3072),
-            t("Plan Saturday", "personal", .backlog, 4096),
+            t("Plan Saturday", "personal", .backlog, 4096, due: in_(4)),
             t("Update sprint board", "work", .backlog, 5120),
             t("Rust book, chapter 4", "personal", .backlog, 6144),
             t("New invoice template", "freelance", .backlog, 7168),
             t("Team retro format ideas", "work", .backlog, 8192),
             t("Reply to the recruiter thread", "work", .suggested, 1024),
+            t("Pay the rent", "personal", .suggested, 2048, due: in_(3)),
+            t("Call the dentist", "personal", .suggested, 3072, due: in_(1)),
             t("Book train tickets", "personal", .done, 1024, done: earlier),
             t("Fix flaky e2e test", "work", .done, 2048),
         ]

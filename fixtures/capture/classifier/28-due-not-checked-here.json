@@ -1,0 +1,29 @@
+{
+  "description": "Reading does not judge the date: a past or odd value is kept as text for the pipeline to check.",
+  "categories": [
+    "personal",
+    "work"
+  ],
+  "input": {
+    "kind": "task",
+    "title": "Pay rent",
+    "area": "work",
+    "confidence": 0.9,
+    "due": "2020-01-01",
+    "due_text": "x"
+  },
+  "expected": {
+    "kind": "task",
+    "title": "Pay rent",
+    "body": null,
+    "area": "work",
+    "status": null,
+    "folder": null,
+    "confidence": 0.9,
+    "follow_up": null,
+    "needs_question": false,
+    "question": null,
+    "due": "2020-01-01",
+    "due_text": "x"
+  }
+}

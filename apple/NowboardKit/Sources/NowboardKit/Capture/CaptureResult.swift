@@ -28,12 +28,19 @@ public struct CaptureResult: Equatable, Sendable {
     public var folder: String?
     public var confidence: Double
     public var followUp: String?
+    /// For tasks: the day the person meant, as the classifier gave it. **Not checked yet**: it may be any text.
+    /// The pipeline runs it through `DueDate.suggested` (a real date, today or later, within two years) before using it.
+    public var due: String?
+    /// The words of the capture that gave the date (`next week on Wednesday`), copied into the task's notes.
+    public var dueText: String?
 
     /// Public so other classifiers (and test fakes) can make a result; `decode` is how the CLI's answer becomes one.
     public init(
         kind: CaptureKind, title: String, body: String? = nil, area: String, status: CaptureStatus? = nil, folder: String? = nil,
-        confidence: Double, followUp: String? = nil
+        confidence: Double, followUp: String? = nil, due: String? = nil, dueText: String? = nil
     ) {
+        self.due = due
+        self.dueText = dueText
         self.kind = kind
         self.title = title
         self.body = body
@@ -90,6 +97,25 @@ public struct CaptureResult: Equatable, Sendable {
             var folder: String?
             var confidence: Double?
             var follow_up: String?
+            // Lenient: a `due` or `due_text` of the wrong type (a number) means "no date", not a refused capture.
+            var due: String?
+            var due_text: String?
+
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: Keys.self)
+                kind = try c.decodeIfPresent(String.self, forKey: .kind)
+                title = try c.decodeIfPresent(String.self, forKey: .title)
+                body = try c.decodeIfPresent(String.self, forKey: .body)
+                area = try c.decodeIfPresent(String.self, forKey: .area)
+                status = try c.decodeIfPresent(String.self, forKey: .status)
+                folder = try c.decodeIfPresent(String.self, forKey: .folder)
+                confidence = try c.decodeIfPresent(Double.self, forKey: .confidence)
+                follow_up = try c.decodeIfPresent(String.self, forKey: .follow_up)
+                due = try? c.decodeIfPresent(String.self, forKey: .due)
+                due_text = try? c.decodeIfPresent(String.self, forKey: .due_text)
+            }
+
+            enum Keys: String, CodingKey { case kind, title, body, area, status, folder, confidence, follow_up, due, due_text }
         }
         let raw: Raw
         do {
@@ -122,7 +148,8 @@ public struct CaptureResult: Equatable, Sendable {
 
         return CaptureResult(
             kind: kind, title: title, body: raw.body?.trimmedOrNil, area: area, status: status,
-            folder: raw.folder?.trimmedOrNil, confidence: confidence, followUp: raw.follow_up?.trimmedOrNil)
+            folder: raw.folder?.trimmedOrNil, confidence: confidence, followUp: raw.follow_up?.trimmedOrNil, due: raw.due?.trimmedOrNil,
+            dueText: raw.due_text?.asOneLine.trimmedOrNil)
     }
 
     /// Same, for JSON as text.

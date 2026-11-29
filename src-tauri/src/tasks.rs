@@ -64,6 +64,11 @@ pub struct Task {
     /// Timestamp of completion (`done:` in the file).
     #[serde(default)]
     pub done_on: Option<String>,
+    /// The day the task is due, `YYYY-MM-DD` (spec 4.5): always a real date or `None`.
+    /// This app only *reads* it. It never changes it (see `save`): dates are set by
+    /// the SwiftUI app, and this app must not lose one it doesn't know how to show.
+    #[serde(default)]
+    pub due: Option<String>,
     #[serde(default)]
     pub project: Option<String>,
     #[serde(default)]
@@ -122,6 +127,22 @@ fn text_of(v: Option<&Value>) -> Option<String> {
     }
 }
 
+/// A due date as the spec defines it (4.5): exactly ten characters `YYYY-MM-DD` that name a
+/// real calendar date. Anything else (`soon`, `2026-12-03T10:00`, `2026-02-30`) is "no date".
+fn valid_due(text: Option<String>) -> Option<String> {
+    let t = text?;
+    // `chrono` is already used in this file for file times. `parse_from_str` with `%Y-%m-%d` also
+    // accepts short forms like `2026-1-5`, so the length is checked first, and `%Y` accepts
+    // more than four digits, hence the check on the shape of every character.
+    let bytes = t.as_bytes();
+    let shaped = bytes.len() == 10
+        && bytes.iter().enumerate().all(|(i, b)| if i == 4 || i == 7 { *b == b'-' } else { b.is_ascii_digit() });
+    if !shaped || t.starts_with("0000") {
+        return None;
+    }
+    chrono::NaiveDate::parse_from_str(&t, "%Y-%m-%d").ok().map(|_| t)
+}
+
 /// Splits the body into checklist items and the remaining free text.
 fn parse_body(body: &str) -> (Vec<ChecklistItem>, String) {
     let mut items = Vec::new();
@@ -159,6 +180,7 @@ pub fn parse(id: &str, text: &str) -> Task {
         order: get("order").and_then(|v| v.as_f64()).unwrap_or(f64::NAN),
         created: text_of(get("created")),
         done_on: text_of(get("done")),
+        due: valid_due(text_of(get("due"))),
         project: text_of(get("project")),
         from: text_of(get("from")),
         private: body.contains("#private"),
@@ -424,6 +446,9 @@ pub fn save(dir: &Path, mut task: Task) -> Result<Task, String> {
         set(&mut fm, "created", opt(&task.created));
     }
     set(&mut fm, "done", opt(&task.done_on));
+    // `due` is deliberately not touched here. This app doesn't edit dates, and the page that calls
+    // it doesn't send one back, so writing `task.due` would erase a date someone else set. The
+    // field is already in `fm` (read from disk above), so it simply stays where it is.
     if task.focus {
         set(&mut fm, "focus", Value::Bool(true));
     } else {
@@ -601,6 +626,7 @@ mod tests {
             order: -1024.0,
             created: Some("2026-11-22T09:40".into()),
             done_on: None,
+            due: None,
             project: None,
             from: None,
             private: false,
@@ -686,6 +712,33 @@ mod tests {
         assert!(!dir.join("Old.md").exists());
         let t = rename(&dir, "Taken (2).md", "taken (2)", 1.0).unwrap(); // only capitals change
         assert_eq!(t.id, "taken (2).md");
+    }
+
+    /// The page that calls this app doesn't know about dates, so it sends tasks back without one.
+    /// Saving, renaming and completing must still keep a `due` that someone else wrote.
+    #[test]
+    fn saving_without_a_due_date_keeps_the_one_in_the_file() {
+        let dir = temp_dir("due-kept");
+        let original = "---\nstatus: backlog\narea: work\norder: 1\ndue: 2026-12-03\n---\n";
+        fs::write(dir.join("Pay rent.md"), original).unwrap();
+        let mut t = load_one(&dir, "Pay rent.md").unwrap();
+        assert_eq!(t.due.as_deref(), Some("2026-12-03"));
+        t.due = None; // what the page sends back
+        t.status = Status::Today;
+        save(&dir, t.clone()).unwrap();
+        let text = fs::read_to_string(dir.join("Pay rent.md")).unwrap();
+        assert!(text.contains("due: 2026-12-03"), "{text}");
+        let renamed = rename(&dir, "Pay rent.md", "Pay the rent", 1.0).unwrap();
+        assert_eq!(renamed.due.as_deref(), Some("2026-12-03"));
+        let done = complete(&dir, "Pay the rent.md", "2026-11-29T10:00").unwrap();
+        assert_eq!(done.due.as_deref(), Some("2026-12-03"));
+        // A `due` that isn't a date reads as none and is still kept.
+        fs::write(dir.join("Odd.md"), "---\nstatus: backlog\narea: work\norder: 2\ndue: week 49\n---\n").unwrap();
+        let mut odd = load_one(&dir, "Odd.md").unwrap();
+        assert_eq!(odd.due, None);
+        odd.status = Status::Today;
+        save(&dir, odd).unwrap();
+        assert!(fs::read_to_string(dir.join("Odd.md")).unwrap().contains("due: week 49"));
     }
 
     #[test]

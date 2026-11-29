@@ -1,0 +1,13 @@
+{
+  "description": "A new task with a date: `due` comes after `done` and before `project`.",
+  "file": "Pay rent.md",
+  "due_editing": true,
+  "new": {
+    "title": "Pay rent",
+    "status": "suggested",
+    "area": "personal",
+    "order": 0,
+    "created": "2026-11-22T09:40",
+    "due": "2026-12-03"
+  }
+}

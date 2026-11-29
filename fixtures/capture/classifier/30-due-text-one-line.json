@@ -1,0 +1,29 @@
+{
+  "description": "due_text is made one line like a title.",
+  "categories": [
+    "personal",
+    "work"
+  ],
+  "input": {
+    "kind": "task",
+    "title": "Pay rent",
+    "area": "work",
+    "confidence": 0.9,
+    "due": "2026-12-02",
+    "due_text": "next week\n  on Wednesday"
+  },
+  "expected": {
+    "kind": "task",
+    "title": "Pay rent",
+    "body": null,
+    "area": "work",
+    "status": null,
+    "folder": null,
+    "confidence": 0.9,
+    "follow_up": null,
+    "needs_question": false,
+    "question": null,
+    "due": "2026-12-02",
+    "due_text": "next week on Wednesday"
+  }
+}

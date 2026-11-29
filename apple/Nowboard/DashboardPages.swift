@@ -109,6 +109,8 @@
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.pointer)
+                        // The date, highlighted; clicking it changes or removes it.
+                        DueChipButton(task: task)
                         Button("Today") { withAnimation(.easeOut(duration: 0.3)) { store.moveToTop(task.id, of: .today) } }
                             .buttonStyle(.pointer)
                             .font(theme.font(13, .semibold))

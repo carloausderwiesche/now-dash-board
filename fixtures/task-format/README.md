@@ -24,13 +24,14 @@ A case is a group of files sharing a name like `08-keeps-unknown-fields-and-body
 | `description` | One sentence: the rule this case checks. |
 | `file` | The file name the input is stored under (the title comes from it). For a new task: the name it should be saved as. |
 | `modified` | Optional. The file's last-modified time (`YYYY-MM-DDTHH:MM`, local), used by the done-time rule. |
-| `task` | Optional. What reading `input.md` must give, in the file format's own field names. `order` is `null` when the file has none (it isn't resolved here). |
+| `task` | Optional. What reading `input.md` must give, in the file format's own field names. `order` is `null` when the file has none (it isn't resolved here). `due` is listed only by the date cases (23 and up); a case without it is compared without it. |
 | `save` | Optional. Load the file as the only task in an empty folder (so a missing `order` becomes `0`), change these fields, save. |
 | `new` | Optional. Save a brand-new task with these fields (missing ones: `backlog`, `personal`, order `0`, everything else empty). |
 | `rename` | Optional. Rename the task to this title. |
 | `existing` | Optional. Other file names already in the folder before writing (for clash counters). |
 | `saved_as` | Optional. The file name after writing, if it's not `file`. |
 | `save_error` | Optional. `true` if saving must be refused and the file left exactly as it was. |
+| `due_editing` | Optional. `true` for a case that sets, changes or removes the due date. Only an app that edits dates runs it (the SwiftUI app); the Tauri runner skips it, because that app must leave `due` untouched (spec 5.1). |
 
 After writing, the folder must hold exactly the `existing` files plus `saved_as`: no `.tmp` file, no old name.
 

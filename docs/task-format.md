@@ -63,6 +63,7 @@ Free text notes below the checklist are allowed.
 | `done` | When it was finished, `YYYY-MM-DDTHH:MM`, local time. Read as text. Empty unless `status: done`. | Missing (see 4.3 for done tasks). |
 | `project` | Optional link, for example `'[[Wiki/Projects/uKonn-X]]'`. Read as text. | Missing. |
 | `from` | Only on suggested tasks: where the suggestion came from, for example `'[[Notes/2026-11-22]]'`. Read as text. | Missing. |
+| `due` | The day the task is due: a calendar date `YYYY-MM-DD`, no time (4.5). | Missing. A value that isn't a real date reads as missing (and is left alone, see 5.1). |
 | `focus` | `true` on the one card you're working on. Only the YAML boolean `true` counts. | Off. So is `"true"` in quotes, `yes` or `1`. |
 | `title` | The full title, only when the file name can't hold it (see 4.1). | The title is the file name. |
 | anything else | Not ours. | Kept as it is (see 5.1). |
@@ -125,6 +126,17 @@ This makes a task finished by hand in Obsidian sort as the latest one, and count
 
 The reference implementation is `planMove` in `src/board.ts`.
 
+**Suggested** may be shown with dated tasks first, soonest first (ties by `order`, then title), and undated tasks after them in the usual order. That is a display rule of the SwiftUI app, not part of the format; a reader that doesn't know it uses `order`.
+
+### 4.5 The due date
+
+`due` is a day, not a moment: exactly ten characters `YYYY-MM-DD` (year 0001 to 9999) that name a **real calendar date** (`2028-02-29` yes, `2026-02-29` no, `2026-13-01` no). Read as text first (2.2), then:
+
+- anything that isn't exactly that shape or isn't a real date (`soon`, `3.12.2026`, `2026-12-03T10:00`, `2026-12-3`, `2026-02-30`) → **missing**;
+- otherwise the date as it is.
+
+It has no time and no time zone: it is the day on the wall calendar of the person, wherever they are. A task is **overdue** when its `due` is before today's date on the device that shows it and it isn't `done`. That is worked out by the reader and never written.
+
 ## 5. Writing
 
 ### 5.1 Saving an existing task
@@ -138,12 +150,21 @@ The reference implementation is `planMove` in `src/board.ts`.
    - `created`: only if known.
    - `done`: always, empty (`done:`) unless finished.
    - `focus: true` only while focused; otherwise the field is removed.
+   - `due`: **not touched.** A save writes the whole task from memory, which can be older than the file (another program may have changed the date meanwhile), so a save never sets, changes or removes `due`. This holds for every writer. Changing the date is a separate step: 5.1a.
    - `title`: see 5.3.
 4. **Keep every other field** (`project`, `from`, `agent_note`, anything) with the same key, value and position.
 5. **Keep the body byte-for-byte**, unless the checklist or notes actually changed: parse the old body (3.1), compare items and trimmed notes with the new ones, and only if they differ write a new body (5.4).
 6. Write the file as `---\n` + YAML + `---\n` + body, using an **atomic write** (5.6).
 
 What "keep" means for the YAML: the same keys, in the same order, with the same values. How values are quoted may change (`"[[X]]"` can come back as `'[[X]]'`), and YAML comments inside the frontmatter aren't kept. A BOM and `\r\n` line breaks in the frontmatter are not kept either; the body keeps whatever it had.
+
+### 5.1a Changing the due date
+
+A writer that edits dates (the SwiftUI app; the Tauri app doesn't) does it as its own step, on its own, not as part of a save: **re-read the file** (refuse if its frontmatter isn't valid YAML, like 5.1), then
+- with a date (a real date, 4.5; anything else is refused): set `due` to it, unless it already reads as that date (then nothing is written). An existing field keeps its place; a new one is added at the end;
+- with no date: remove `due` if it reads as a date; leave it exactly as it is if it doesn't (it is someone's text);
+
+and write atomically (5.6). Nothing else in the file changes.
 
 ### 5.2 Writing the YAML
 
@@ -169,7 +190,7 @@ No items and no notes → an empty body.
 ### 5.5 New tasks
 
 - The file name is `stem_for(title)` + `.md`. If that name is taken (or would be ignored), try `stem (2).md`, `stem (3).md` and so on.
-- Fields, in this order: `status`, `area`, `order`, `created` (written as bare `created:` if unknown), `done`, `focus` (only if true), `project` (bare `project:` if none), then `title` if needed (5.3).
+- Fields, in this order: `status`, `area`, `order`, `created` (written as bare `created:` if unknown), `done`, `due` (only if the task has one), `focus` (only if true), `project` (bare `project:` if none), then `title` if needed (5.3).
 - A file written by hand or by a Shortcut may leave out any field. The minimum useful file is `status`, `area` and `created`; with no `order` it goes on top (4.2).
 
 ### 5.6 Atomic writes

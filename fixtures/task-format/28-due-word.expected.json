@@ -1,0 +1,19 @@
+{
+  "description": "Words are not dates.",
+  "file": "Pay rent.md",
+  "task": {
+    "title": "Pay rent",
+    "status": "backlog",
+    "area": "personal",
+    "focus": false,
+    "order": 1,
+    "created": "2026-11-21T08:00",
+    "done": null,
+    "due": null,
+    "project": null,
+    "from": null,
+    "private": false,
+    "items": [],
+    "notes": ""
+  }
+}

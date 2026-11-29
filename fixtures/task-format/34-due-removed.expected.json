@@ -1,0 +1,23 @@
+{
+  "description": "Removing the date removes the field (a date that reads as one).",
+  "file": "Pay rent.md",
+  "due_editing": true,
+  "task": {
+    "title": "Pay rent",
+    "status": "backlog",
+    "area": "personal",
+    "focus": false,
+    "order": 1,
+    "created": "2026-11-21T08:00",
+    "done": null,
+    "due": "2026-12-03",
+    "project": null,
+    "from": null,
+    "private": false,
+    "items": [],
+    "notes": ""
+  },
+  "save": {
+    "due": null
+  }
+}

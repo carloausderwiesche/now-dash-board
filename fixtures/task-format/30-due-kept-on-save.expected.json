@@ -1,0 +1,22 @@
+{
+  "description": "Saving another change keeps `due` where it is, byte-for-byte meaning, whoever saves.",
+  "file": "Pay rent.md",
+  "task": {
+    "title": "Pay rent",
+    "status": "backlog",
+    "area": "personal",
+    "focus": false,
+    "order": 1,
+    "created": "2026-11-21T08:00",
+    "done": null,
+    "due": "2026-12-03",
+    "project": null,
+    "from": null,
+    "private": false,
+    "items": [],
+    "notes": "Pay it"
+  },
+  "save": {
+    "status": "today"
+  }
+}

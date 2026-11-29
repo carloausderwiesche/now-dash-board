@@ -23,13 +23,24 @@
                 let start = ContinuousClock.now
                 var report: [String: Any] = ["input": text]
                 do {
-                    let result = try await classifier.classify(CaptureInput(text: text, categoryIds: categories))
+                    // `-classifyToday 2026-11-29`: pretend it is that day (noon, Europe/Berlin) to test dates reproducibly.
+                    var today = Date()
+                    var zone = TimeZone.current
+                    if let day = DebugSnapshot.argument("classifyToday") {
+                        zone = TimeZone(identifier: "Europe/Berlin")!
+                        let f = DateFormatter()
+                        f.locale = Locale(identifier: "en_US_POSIX")
+                        f.timeZone = zone
+                        f.dateFormat = "yyyy-MM-dd HH:mm"
+                        today = f.date(from: day + " 12:00") ?? today
+                    }
+                    let result = try await classifier.classify(CaptureInput(text: text, today: today, timeZone: zone, categoryIds: categories))
                     report["result"] = [
                         "kind": result.kind.rawValue, "effective_kind": result.effectiveKind.rawValue,
                         "title": result.title, "body": result.body as Any, "area": result.area,
                         "status": result.status?.rawValue as Any, "folder": result.folder as Any,
                         "confidence": result.confidence, "follow_up": result.followUp as Any,
-                        "needs_question": result.needsQuestion,
+                        "needs_question": result.needsQuestion, "due": result.due as Any, "due_text": result.dueText as Any,
                     ]
                 } catch {
                     report["error"] = (error as? ClassifierError)?.errorDescription ?? error.localizedDescription

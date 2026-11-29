@@ -78,6 +78,8 @@ The classifier answers with one JSON object.
 | `status` | `"today"` or `"backlog"` | no | For tasks. Missing means the reader decides (`backlog`). |
 | `folder` | string | no | For notes: the suggested vault folder, for example `Wiki/Projects`. Model-chosen, so it **must** pass the path rules in 5 before it's used. |
 | `follow_up` | string | no | For `unclear`: one short question to ask the person. |
+| `due` | string | no | For tasks: the day the person meant, `YYYY-MM-DD`. **Not judged when the answer is read**: it is kept as text and checked right before it is used (9). |
+| `due_text` | string | no | With `due`: the words of the capture that gave the date, as written. Made one line like the title. |
 
 Other keys are ignored.
 
@@ -87,6 +89,7 @@ Other keys are ignored.
 - An unknown `kind` or `status` is an error.
 - Optional strings that are `null` or only whitespace are **missing**. Other optional strings are trimmed.
 - **One line:** the title is split at line breaks, every piece is trimmed, empty pieces are dropped and the rest is joined with one space (`"Pay rent \n today"` → `Pay rent today`). If nothing is left, the title is missing.
+- `due` and `due_text` follow the rule for optional strings above, with one difference: a `due` or `due_text` of the wrong type (`20261202`) is **not** an error: it means no date, and the rest of the answer is used. (A date is a bonus; it must not refuse a good title.)
 - `area` must be one of the board's category ids. Anything else, or missing, becomes the **first** category's id. (If there are no categories, `personal`, the default area of the task format.)
 
 ### 4.3 Confidence
@@ -129,7 +132,7 @@ A daily note can list captures under a `## Captured` heading. Adding a line is a
 
 ## 7. The prompt
 
-The prompt that asks the classifier is built from: the capture text, today's date (with weekday), the category ids, a **vault map** (folder tree) and the contents of an optional `_vault-guide.md` in the vault root. All three variable parts have size limits so the prompt stays small and fast:
+The prompt that asks the classifier is built from: the capture text, today's date (with weekday) and the person's time zone (and that weeks start on Monday), the category ids, a **vault map** (folder tree) and the contents of an optional `_vault-guide.md` in the vault root. All three variable parts have size limits so the prompt stays small and fast:
 
 | Part | Limit |
 |---|---|
@@ -140,6 +143,8 @@ The prompt that asks the classifier is built from: the capture text, today's dat
 Cut text ends with a marker saying how much was cut. The capture text and the guide are given to the classifier as data between tags, and the prompt says it must not follow instructions found in them. A closing tag typed inside them is defused so it can't end the block early.
 
 For a **follow-up** (10), the prompt also has the question that was asked (limit 300 characters) and the person's answer (limit 1000), as data between `<question>` and `<answer>` tags, with a line telling the classifier to classify the capture again using the answer. Closing tags typed inside are defused like the others. The call is new and stands alone: nothing is remembered from the first one.
+
+The prompt also tells the classifier what `due` is for, in any language: only for tasks, only when the text names or clearly implies a day ("tomorrow", "on Wednesday", "next week on Friday", "am 3.12.", "übermorgen"), worked out from today; a bare weekday is the next such day after today, never today itself; "next week" plus a weekday is that weekday in the Monday-to-Sunday week after this one; a day and month without a year is its next occurrence (3.12. is 3 December); nothing for vague words ("soon", "bald") or when there is no date; never a date in the past; `due_text` the exact words that gave it; and that the date words are left out of the title when `due` is set. `fixtures/capture/due-phrases.json` has phrases with the dates a careful reader gets.
 
 The result schema is the JSON schema for the object in 4.1, with `area` limited to the category ids.
 
@@ -176,7 +181,9 @@ No `--bare` (it skips the subscription login) and no `--model` (the tool's defau
 
 The app applies a result that passes 4.3 (otherwise: 10, waiting). All paths are relative to the vault root, which is the nearest folder above the Tasks folder that has an `.obsidian` folder.
 
-**A task.** A task file with `status: suggested`, the result's `area` and `title` and a `created` time is written through the normal task writer (task format 5.5), so a board watching the Tasks folder shows it. The result's own `status` is not used: the person accepts a suggestion. The `body` becomes the task's notes. A task is never written to a daily note (ADR 0003).
+**A task.** A task file with `status: suggested`, the result's `area` and `title` and a `created` time is written through the normal task writer (task format 5.5), so a board watching the Tasks folder shows it. The result's own `status` is not used: the person accepts a suggestion. The `body` becomes the task's notes.
+
+**Its date.** The result's `due` is used only if it is a real date (task format 4.5), **today or later by the device's calendar** and **at most 730 days ahead**; otherwise the task has no date. "Today" is the day the capture was **typed** (its `captured` stamp, in the device's time zone), not the day it is sorted, and the same day is given to the classifier (7); a capture typed on Friday that waited offline until Sunday still means Friday's "tomorrow". A capture typed at 23:59 therefore keeps that day. A date before today is dropped rather than shown overdue: the model resolving "Wednesday" to the wrong Wednesday is likelier than a person making a task that is already late. The words that gave the date are kept in the notes so nothing is lost: after the body and a blank line, `Due: “<due_text>”` (one line, at most 120 characters, without `#` so it can't switch on `#private`); if the date was dropped but there were words, `Date mentioned: “<due_text>”`; if there is a date but no words, `Due: “<the capture, one line, at most 200 characters>”`. Notes and questions get no date. A task is never written to a daily note (ADR 0003).
 
 **A note.**
 1. The folder is the result's `folder` if it passes the path rules in 5 (including the symbolic link and Tasks-folder rules); otherwise, or if there is none, the Inbox (`Notes/Inbox`), and a `notice` says why. The folder is created if it doesn't exist.

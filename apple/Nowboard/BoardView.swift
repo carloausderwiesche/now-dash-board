@@ -782,6 +782,11 @@ struct SuggestedStrip: View {
                         Text(t.title).font(theme.font(14)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(.pointer)
+                    #if os(macOS)
+                        DueChipButton(task: t)
+                    #else
+                        if let due = t.due { DueChip(due: due) }
+                    #endif
                     if let from = t.from {
                         Text(from).font(.system(size: 11, design: .monospaced)).foregroundStyle(theme.muted).lineLimit(1)
                     }

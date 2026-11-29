@@ -43,7 +43,7 @@ private func asJSON(_ t: BoardTask) -> [String: Any] {
     [
         "title": t.title, "status": t.status.rawValue, "area": t.area, "focus": t.focus,
         "order": t.order.map { $0 as Any } ?? NSNull(),
-        "created": t.created ?? NSNull(), "done": t.done ?? NSNull(),
+        "created": t.created ?? NSNull(), "done": t.done ?? NSNull(), "due": t.due ?? NSNull(),
         "project": t.project ?? NSNull(), "from": t.from ?? NSNull(),
         "private": t.isPrivate,
         "items": t.items.map { ["text": $0.text, "done": $0.done] },
@@ -68,6 +68,7 @@ private func apply(_ changes: [String: Any], to t: inout BoardTask) {
         case "order": t.order = (value as! NSNumber).doubleValue
         case "created": t.created = value as? String
         case "done": t.done = value as? String
+        case "due": t.due = value as? String  // (an NSNull from JSON `null` is not a String: no date)
         case "project": t.project = value as? String
         case "from": t.from = value as? String
         case "notes": t.notes = value as! String
@@ -122,7 +123,9 @@ func fixtureCase(_ name: String) throws {
         loaded = t
     }
     if let expected = spec["task"] as? [String: Any] {
-        let actual = asJSON(try #require(loaded, "a `task` case needs an input file"))
+        var actual = asJSON(try #require(loaded, "a `task` case needs an input file"))
+        // Cases written before dates existed don't list `due`; they are compared without it.
+        if expected["due"] == nil { actual["due"] = nil }
         #expect(NSDictionary(dictionary: actual).isEqual(to: expected), "\(name): parsed\n\(pretty(actual))\nexpected\n\(pretty(expected))")
     }
 
@@ -159,9 +162,24 @@ func fixtureCase(_ name: String) throws {
             let order = t.order
             result = Result { () throws(TaskFileError) in try folder.rename(file, to: title, order: order) }
         } else {
-            apply(spec["save"] as? [String: Any] ?? [:], to: &t)
+            let changes = spec["save"] as? [String: Any] ?? [:]
+            apply(changes, to: &t)
             let task = t
-            result = Result { () throws(TaskFileError) in try folder.save(task) }
+            if changes.keys.contains("due") {
+                // Changing the date is its own step (spec 5.1); other changes in the case are saved first.
+                var others = changes
+                others["due"] = nil
+                var base = try #require(loaded)
+                if base.order == nil { base.order = 0 }
+                apply(others, to: &base)
+                let due = task.due
+                result = Result { () throws(TaskFileError) in
+                    if !others.isEmpty { _ = try folder.save(base) }
+                    return try folder.setDue(file, to: due)
+                }
+            } else {
+                result = Result { () throws(TaskFileError) in try folder.save(task) }
+            }
         }
     }
 

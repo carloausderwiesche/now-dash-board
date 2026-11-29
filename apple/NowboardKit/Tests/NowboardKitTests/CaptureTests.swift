@@ -315,7 +315,7 @@ private let day = Date(timeIntervalSince1970: 1_795_000_000)  // 2026-11-18, a W
     #expect(object["required"] as? [String] == ["kind", "title", "confidence"])
     #expect(object["additionalProperties"] as? Bool == false)
     let props = try #require(object["properties"] as? [String: Any])
-    #expect(Set(props.keys) == ["kind", "title", "body", "area", "status", "folder", "confidence", "follow_up"])
+    #expect(Set(props.keys) == ["kind", "title", "body", "area", "status", "folder", "confidence", "follow_up", "due", "due_text"])
     #expect((props["area"] as? [String: Any])?["enum"] as? [String] == ["personal", "work"])
     #expect((props["kind"] as? [String: Any])?["enum"] as? [String] == ["task", "note", "question", "unclear"])
     #expect((props["status"] as? [String: Any])?["enum"] as? [String] == ["today", "backlog"])
