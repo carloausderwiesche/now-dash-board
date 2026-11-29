@@ -39,3 +39,18 @@ A case is a group of files sharing a name like `01-heading-at-end`:
 ## `raw-captures.json`
 
 Cases for the raw capture file: the typed `text`, the `time` (local time in the file's `time_zone`), the file names that `existing` in the Inbox, and the `file` name and `content` that must be written. `refused_texts` must be refused and write nothing.
+
+## `answers/`
+
+What reading the AI's answer to a question gives (`VaultAnswers.decode`, docs/capture-format.md 12). One JSON file per case. Fields:
+
+| Field | Meaning |
+|---|---|
+| `description` | One sentence: the rule this case checks. |
+| `files` | The vault: note path → text. Only these files exist (the `.obsidian` and Tasks folders are there too). |
+| `input` | The AI's answer, as JSON. |
+| `expected` | `{"error": true}` if reading must fail. Otherwise `known`, `sources`, `confidence`, `refused_sources`, `unsure` and `text` (exactly) or `text_starts_with`. |
+
+## `answered-entries.json`
+
+Raw capture files with an answer and what reading them gives: `file` (the text of the capture file) and `expected` (`outcome`, `text`, `answer`, `sources`, `answer_confidence` or `null`, and `notice` if there is one).

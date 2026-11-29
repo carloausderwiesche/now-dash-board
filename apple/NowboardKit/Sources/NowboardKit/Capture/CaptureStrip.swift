@@ -34,14 +34,18 @@ public struct CaptureStripInput: Equatable, Sendable {
     /// How many are waiting, the open one included.
     public var waitingCount: Int
     public var recent: RecentCapture?
+    /// The newest answer to a question that the person hasn't closed yet. It doesn't fade: an answer is for
+    /// reading, and it may have arrived during a focus session.
+    public var answered: InboxEntry?
     public var now: Date
     /// A focus session is running: a question must not interrupt it (it waits, and the Inbox badge still counts it).
     public var sessionRunning: Bool
 
     public init(
         pending: Int = 0, problem: String? = nil, textUnsaved: Bool = false, openQuestion: InboxEntry? = nil, waitingCount: Int = 0,
-        recent: RecentCapture? = nil, now: Date = Date(), sessionRunning: Bool = false
+        recent: RecentCapture? = nil, answered: InboxEntry? = nil, now: Date = Date(), sessionRunning: Bool = false
     ) {
+        self.answered = answered
         self.sessionRunning = sessionRunning
         self.pending = pending
         self.problem = problem
@@ -63,7 +67,10 @@ public enum CaptureStrip: Equatable, Sendable {
     case question(entryID: String, typed: String, question: String, others: Int)
     /// One line about what just happened, with Undo when the pipeline allows it.
     case result(entryID: String, message: String, canUndo: Bool)
-    /// It was a question; answering those comes later. Honest about it.
+    /// A question was answered from the vault. `sources` are the notes it came from (empty: the notes don't say).
+    /// Stays until closed. `unsure` is true when the AI said it wasn't sure.
+    case answer(entryID: String, question: String, text: String, sources: [String], unsure: Bool)
+    /// A question that couldn't be answered (yet): says why, and the Inbox keeps it.
     case questionLater(entryID: String, message: String)
 
     /// How long a result stays before it fades.
@@ -71,7 +78,8 @@ public enum CaptureStrip: Equatable, Sendable {
 
     /// Decides what to show. In this order of importance: something is being
     /// sorted; an error; a question waiting for an answer (unless a focus session
-    /// is running); a result from the last few seconds; nothing.
+    /// is running); an answer to a question of the person's (unless a focus session is running: it waits
+    /// until the session is over and is still there then); a result from the last few seconds; nothing.
     public static func decide(_ input: CaptureStripInput) -> CaptureStrip? {
         if input.pending > 0 { return .sorting }
         if let problem = input.problem { return .problem(message: problem, textSaved: !input.textUnsaved) }
@@ -83,6 +91,12 @@ public enum CaptureStrip: Equatable, Sendable {
             return .question(
                 entryID: question.id, typed: question.text, question: question.followUp ?? CaptureResult.defaultQuestion,
                 others: max(0, input.waitingCount - 1))
+        }
+        if let entry = input.answered, let text = entry.answerText {
+            if input.sessionRunning { return nil }
+            return .answer(
+                entryID: entry.id, question: entry.text, text: text, sources: entry.answerSources,
+                unsure: (entry.answerConfidence ?? 1) < VaultAnswer.unsureBelow && !entry.answerSources.isEmpty)
         }
         guard let recent = input.recent, input.now.timeIntervalSince(recent.at) < fadeAfter else { return nil }
         let entry = recent.entry
@@ -111,10 +125,10 @@ public enum InboxText {
         case .noteFiled?:
             text = "Note filed " + location(of: entry.notePath)
             if entry.dailyLine != nil { text += ", added to today's daily note" }
-        case .answered?: text = "Answered"
+        case .answered?: text = entry.answerSources.isEmpty ? "Answered: not in your notes" : "Answered from \(entry.answerSources.count == 1 ? "1 note" : "\(entry.answerSources.count) notes")"
         case .waitingForAnswer?: text = "Waiting for your answer"
         case .skipped?: text = "Skipped"
-        case .questionOpen?: text = "A question. Answering questions comes in a later version, so it stays here."
+        case .questionOpen?: text = "A question that wasn't answered yet"
         }
         if let notice = entry.notice { text += ". " + notice }
         return text

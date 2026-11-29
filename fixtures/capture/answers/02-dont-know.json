@@ -1,0 +1,24 @@
+{
+  "description": "known=false: the text is kept, sources are empty even if the AI named some.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task"
+  },
+  "input": {
+    "known": false,
+    "answer": "I don't know from your notes.",
+    "sources": [
+      "Wiki/People/Anna.md"
+    ],
+    "confidence": 0.1
+  },
+  "expected": {
+    "known": false,
+    "text": "I don't know from your notes.",
+    "sources": [],
+    "confidence": 0.1,
+    "refused_sources": 1,
+    "unsure": false
+  }
+}

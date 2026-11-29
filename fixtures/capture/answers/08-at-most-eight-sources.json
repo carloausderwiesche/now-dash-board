@@ -1,0 +1,49 @@
+{
+  "description": "At most 8 sources are kept, in order.",
+  "files": {
+    "Wiki/N0.md": "x",
+    "Wiki/N1.md": "x",
+    "Wiki/N2.md": "x",
+    "Wiki/N3.md": "x",
+    "Wiki/N4.md": "x",
+    "Wiki/N5.md": "x",
+    "Wiki/N6.md": "x",
+    "Wiki/N7.md": "x",
+    "Wiki/N8.md": "x",
+    "Wiki/N9.md": "x"
+  },
+  "input": {
+    "known": true,
+    "answer": "x",
+    "sources": [
+      "Wiki/N0.md",
+      "Wiki/N1.md",
+      "Wiki/N2.md",
+      "Wiki/N3.md",
+      "Wiki/N4.md",
+      "Wiki/N5.md",
+      "Wiki/N6.md",
+      "Wiki/N7.md",
+      "Wiki/N8.md",
+      "Wiki/N9.md"
+    ],
+    "confidence": 0.9
+  },
+  "expected": {
+    "known": true,
+    "text": "x",
+    "sources": [
+      "Wiki/N0.md",
+      "Wiki/N1.md",
+      "Wiki/N2.md",
+      "Wiki/N3.md",
+      "Wiki/N4.md",
+      "Wiki/N5.md",
+      "Wiki/N6.md",
+      "Wiki/N7.md"
+    ],
+    "confidence": 0.9,
+    "refused_sources": 0,
+    "unsure": false
+  }
+}

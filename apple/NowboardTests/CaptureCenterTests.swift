@@ -182,3 +182,91 @@ private struct FlakyClassifier: Classifier {
         return CaptureResult(kind: .task, title: input.text, area: "work", confidence: 0.9)
     }
 }
+
+// MARK: - Questions answered from the vault
+
+private struct FixedAnswerer: VaultAnswerer {
+    let result: Result<VaultAnswer, ClassifierError>
+    func answer(question: String, config: VaultConfig, today: Date) async throws(ClassifierError) -> VaultAnswer { try result.get() }
+}
+
+private func question(_ title: String) -> CaptureResult {
+    CaptureResult(kind: .question, title: title, body: nil, area: "work", status: nil, folder: nil, confidence: 0.9, followUp: nil)
+}
+
+@MainActor @Test func anAnswerStaysOnTheStripUntilClosedOrReplacedByANewCapture() async throws {
+    let vault = try makeVault()
+    defer { try? FileManager.default.removeItem(at: vault) }
+    let answer = VaultAnswer(known: true, text: "3 June.", sources: ["Wiki/Anna.md"], confidence: 0.9)
+    let center = CaptureCenter(
+        config: VaultConfig(vault: vault), classifier: FixedClassifier { question($0.text) }, categoryIds: { ["work"] },
+        answerer: FixedAnswerer(result: .success(answer)))
+    #expect(center.canAnswerQuestions)
+
+    center.capture("When is Anna's birthday?")
+    await eventually { center.unreadAnswer != nil }
+    #expect(center.unreadAnswer?.answerText == "3 June.")
+    #expect(center.unreadAnswer?.answerSources == ["Wiki/Anna.md"])
+    #expect(center.recent == nil)
+
+    // Close it.
+    center.dismissAnswer()
+    #expect(center.unreadAnswer == nil)
+
+    // A new capture takes it away too, so a later result isn't hidden behind it.
+    center.capture("When is Bob's birthday?")
+    await eventually { center.unreadAnswer != nil }
+    center.capture("another")
+    #expect(center.unreadAnswer == nil)
+    await eventually { !center.isBusy }
+}
+
+@MainActor @Test func aFailedAnswerIsAnOpenQuestionThatCanBeTriedAgain() async throws {
+    let vault = try makeVault()
+    defer { try? FileManager.default.removeItem(at: vault) }
+    let center = CaptureCenter(
+        config: VaultConfig(vault: vault), classifier: FixedClassifier { question($0.text) }, categoryIds: { ["work"] },
+        answerer: FixedAnswerer(result: .failure(.timedOut)))
+    center.capture("When is Anna's birthday?")
+    await eventually { center.recent != nil }
+    #expect(center.recent?.entry.outcome == .questionOpen)
+    #expect(center.unreadAnswer == nil)
+    #expect(center.lastProblem == nil)  // not an error line: the capture is fine, the question stays in the Inbox
+}
+
+@MainActor @Test func withoutAnAnswererTheBarDoesNotOfferToTryAgain() throws {
+    let vault = try makeVault()
+    defer { try? FileManager.default.removeItem(at: vault) }
+    let center = CaptureCenter(config: VaultConfig(vault: vault), classifier: FixedClassifier { question($0.text) }, categoryIds: { ["work"] })
+    #expect(!center.canAnswerQuestions)
+}
+
+@MainActor @Test func aSourceOpensOnlyIfItIsANoteInsideTheVault() throws {
+    let vault = try makeVault()
+    defer { try? FileManager.default.removeItem(at: vault) }
+    let center = CaptureCenter(config: VaultConfig(vault: vault), classifier: FixedClassifier { question($0.text) }, categoryIds: { ["work"] })
+    try FileManager.default.createDirectory(at: vault.appendingPathComponent("Wiki"), withIntermediateDirectories: true)
+    try "x".write(to: vault.appendingPathComponent("Wiki/Anna.md"), atomically: true, encoding: .utf8)
+    #expect(center.sourceURL("Wiki/Anna.md") == vault.appendingPathComponent("Wiki/Anna.md"))
+    #expect(center.sourceURL("Wiki/Missing.md") == nil)  // it has to exist
+    for bad in ["../x.md", "/etc/hosts", "~/x.md", ".obsidian/app.json", "Wiki/Anna.txt", ""] {
+        #expect(center.sourceURL(bad) == nil, "\(bad)")
+    }
+}
+
+@MainActor @Test func aLaterResultIsNotHiddenBehindAnOlderAnswer() async throws {
+    let vault = try makeVault()
+    defer { try? FileManager.default.removeItem(at: vault) }
+    let answer = VaultAnswer(known: true, text: "3 June.", sources: ["Wiki/Anna.md"], confidence: 0.9)
+    let clock = Clock()
+    let center = CaptureCenter(
+        config: VaultConfig(vault: vault),
+        classifier: FixedClassifier { $0.text.hasSuffix("?") ? question($0.text) : CaptureResult(kind: .task, title: $0.text, area: "work", confidence: 0.9) },
+        categoryIds: { ["work"] }, now: { clock.next() }, answerer: FixedAnswerer(result: .success(answer)))
+    center.capture("When is Anna's birthday?")
+    await eventually { center.unreadAnswer != nil }
+    // The next capture is sorted after the answer arrived (the answer was not closed): its result must show.
+    center.capture("call the dentist")
+    await eventually { center.recent?.entry.outcome == .taskSuggested }
+    #expect(center.unreadAnswer == nil)
+}

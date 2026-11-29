@@ -150,8 +150,11 @@
             let config = VaultConfig.load(vault: vault, tasksFolder: url)
             let cli = ClaudeSupport.classifier(claudePath: { DeviceSettings.load().claudePath })
             let advisor = ClaudeCLIVaultAdvisor(cli: cli)
+            // Questions are answered from the vault by a run that may only read it (ADR 0021), which can take longer.
+            let answerer = ClaudeCLIVaultAnswerer(cli: ClaudeSupport.classifier(claudePath: { DeviceSettings.load().claudePath }))
             let made = CaptureCenter(
-                config: config, classifier: cli, categoryIds: { ids.get() }, guide: GuideMaintainer(config: config, advisor: advisor))
+                config: config, classifier: cli, categoryIds: { ids.get() }, guide: GuideMaintainer(config: config, advisor: advisor),
+                answerer: answerer)
             center = made
             tidy = TidyModel(changes: VaultChanges(config: config), advisor: advisor)
             tidy?.sessionRunning = focus.session.isRunning

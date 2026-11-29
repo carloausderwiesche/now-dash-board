@@ -187,3 +187,58 @@ private func rawCapture(c: RawCase) throws {
 private func text(at dir: URL, _ name: String) throws -> String {
     try String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8)
 }
+
+// MARK: - Answers to questions (answers/, answered-entries.json)
+
+private let answerCases = names(in: "answers", ending: ".json")
+
+@Test func answerFixturesAreFound() {
+    #expect(answerCases.count >= 13)
+}
+
+@Test(arguments: answerCases)
+func answerResult(name: String) throws {
+    let c = try jsonObject("answers/\(name).json")
+    // The vault the case describes: the notes it lists, and nothing else.
+    let vault = FileManager.default.temporaryDirectory.appendingPathComponent("nowboard-answer-fixture-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: vault) }
+    for (path, content) in c["files"] as! [String: String] {
+        let url = vault.appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try content.write(to: url, atomically: true, encoding: .utf8)
+    }
+    let input = try JSONSerialization.data(withJSONObject: c["input"]!, options: [.fragmentsAllowed])
+    let expected = c["expected"] as! [String: Any]
+
+    let answer: VaultAnswer
+    do {
+        answer = try VaultAnswers.decode(input, vault: vault)
+    } catch {
+        #expect(expected["error"] as? Bool == true, "unexpected error: \(error.localizedDescription)")
+        return
+    }
+    #expect(expected["error"] == nil, "expected an error")
+    #expect(answer.known == expected["known"] as? Bool)
+    #expect(answer.sources == expected["sources"] as? [String])
+    #expect(answer.confidence == (expected["confidence"] as! NSNumber).doubleValue)
+    #expect(answer.refusedSources == expected["refused_sources"] as? Int)
+    #expect(answer.isUnsure == expected["unsure"] as? Bool)
+    if let text = expected["text"] as? String { #expect(answer.text == text) }
+    if let prefix = expected["text_starts_with"] as? String { #expect(answer.text.hasPrefix(prefix)) }
+}
+
+@Test func answeredEntriesAreReadAsTheFixturesSay() throws {
+    let file = try jsonObject("answered-entries.json")
+    let cases = file["cases"] as! [[String: Any]]
+    #expect(cases.count >= 4)
+    for c in cases {
+        let entry = InboxEntry.parse(id: "x.md", text: c["file"] as! String)
+        let expected = c["expected"] as! [String: Any]
+        #expect(entry.outcome?.rawValue == expected["outcome"] as? String, "\(c["description"] as! String)")
+        #expect(entry.text == expected["text"] as? String)
+        #expect(entry.answerText == expected["answer"] as? String)
+        #expect(entry.answerSources == expected["sources"] as? [String])
+        #expect(entry.answerConfidence == (expected["answer_confidence"] as? NSNumber)?.doubleValue)
+        #expect(entry.notice == expected["notice"] as? String)
+    }
+}

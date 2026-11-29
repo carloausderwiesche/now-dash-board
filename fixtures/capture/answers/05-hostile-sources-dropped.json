@@ -1,0 +1,38 @@
+{
+  "description": "Paths that fail the path rules (5), hidden folders, absolute paths, .. , other file types and files that don't exist are dropped and counted; a repeated source counts once.",
+  "files": {
+    "Wiki/People/Anna.md": "# Anna\nBirthday: 3 June",
+    "Notes/Meetings/Sync.md": "sync",
+    "Notes/Tasks/Call dentist.md": "task",
+    ".nowboard/history/old.md": "copy",
+    ".obsidian/notes.md": "cfg"
+  },
+  "input": {
+    "known": true,
+    "answer": "x",
+    "sources": [
+      "Wiki/People/Anna.md",
+      "Wiki/People/Anna.md",
+      "../x.md",
+      "/etc/hosts",
+      "~/x.md",
+      ".nowboard/history/old.md",
+      ".obsidian/notes.md",
+      "Wiki/People/Anna.txt",
+      "Wiki//People/Anna.md",
+      "Wiki/People/Missing.md",
+      ""
+    ],
+    "confidence": 0.8
+  },
+  "expected": {
+    "known": true,
+    "text": "x",
+    "sources": [
+      "Wiki/People/Anna.md"
+    ],
+    "confidence": 0.8,
+    "refused_sources": 9,
+    "unsure": false
+  }
+}
